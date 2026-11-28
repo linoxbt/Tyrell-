@@ -214,7 +214,7 @@ export default function Start() {
               <div>
                 <div className="text-[17px] font-medium">Just looking?</div>
                 <p className="mt-1 text-sm text-mist">
-                  The playground has a recorded run on QIE testnet{view ? ` (${view.memories.length} memories, ${view.decisions.length} decisions)` : ""}: a poisoned token, a quarantine and the blast radius, in the same console.
+                  The playground has a recorded run on QIE mainnet{view ? ` (${view.memories.length} memories, ${view.decisions.length} decisions)` : ""}: a poisoned token, a quarantine and the blast radius, in the same console.
                 </p>
               </div>
               <Link href="/playground/recorded" className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-5 py-3 text-center text-[15px] transition-colors hover:bg-brand-deep sm:ml-auto">

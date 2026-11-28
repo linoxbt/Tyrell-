@@ -31,7 +31,7 @@ export function Playground() {
               Explore a recorded run →
             </Link>
           </div>
-          <p className="mt-3 text-[13px] text-muted">The recorded run is the console with real data from QIE testnet: every memory, decision and quarantine opens its own page.</p>
+          <p className="mt-3 text-[13px] text-muted">The recorded run is the console with real data from QIE mainnet: every memory, decision and quarantine opens its own page.</p>
         </div>
       </section>
 

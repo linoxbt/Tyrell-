@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ConsoleApp } from "@/components/console/ConsoleApp";
 import { useRecording } from "@/lib/useView";
 
-/** The playground's recorded run: the same console, fed from public/snapshot.json (a QIE testnet run). */
+/** The playground's recorded run: the same console, fed from public/snapshot.json (a QIE mainnet run). */
 export function RecordedConsole() {
   const { view, error } = useRecording();
   return (
@@ -13,7 +13,7 @@ export function RecordedConsole() {
       {...(error ? { error } : {})}
       notice={
         <>
-          Recorded run on QIE testnet · read-only ·{" "}
+          Recorded run on QIE mainnet · read-only ·{" "}
           <Link href="/playground" className="text-brand hover:underline">
             back to the playground
           </Link>

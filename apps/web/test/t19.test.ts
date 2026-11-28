@@ -12,7 +12,7 @@ import { siweSignIn } from "./siwe";
 
 /*
  * T-19 and the console's access rules.
- *  - The recorded run (public/snapshot.json, from QIE testnet) is on the playground (/playground/recorded): its
+ *  - The recorded run (public/snapshot.json, from QIE mainnet) is on the playground (/playground/recorded): its
  *    blast radius matches `tyrell blast`, and every item opens its own page.
  *  - The console (/console) is behind Sign-In with Ethereum and serves control's live view only to the
  *    deployment's owner. Server A has no live deployment; server B points at a stand-in control (serving the
@@ -113,7 +113,7 @@ describe.skipIf(!ready)("the console is behind sign-in, and serves only the depl
   it("the recording is a static file; the console's data needs a signed-in owner", async () => {
     const s = await fetch(`${url}/snapshot.json`);
     expect(s.ok).toBe(true);
-    expect(((await s.json()) as { v: number; chainId: number }).chainId).toBe(1983);
+    expect(((await s.json()) as { v: number; chainId: number }).chainId).toBe(1990);
     expect((await fetch(`${url}/api/view`)).status).toBe(401);
     expect((await fetch(`${url}/api/auth/session`)).status).toBe(401);
   });
@@ -209,7 +209,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
     await browse(async (b) => {
       const page = await b.newPage({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 1 });
       await page.goto(`${url}/playground/recorded`);
-      await page.getByText("Recorded run on QIE testnet").waitFor();
+      await page.getByText("Recorded run on QIE mainnet").waitFor();
       await page.getByRole("button", { name: "Blast radius", exact: true }).click();
       await page.locator("select").selectOption(String(expected.seedId));
       const g = page.getByTestId("lineage-graph");
@@ -388,23 +388,23 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
     });
   }, 180_000);
 
-  it("the Account tab on the QIE testnet recording reads the lane keys through QIE's public RPC", async () => {
-    // The browser's calls to QIE testnet are answered here, from the keys the run left on-chain
-    // (docs/TESTNET.md), so the test needs no network.
+  it("the Account tab on the QIE mainnet recording reads the lane keys through QIE's public RPC", async () => {
+    // The browser's calls to QIE mainnet are answered here, from the keys the run left on-chain
+    // (docs/MAINNET-RUN.md), so the test needs no network.
     const snap = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as { chainId: number; contracts: { memoryAnchor: string; laneRegistry: string } };
-    expect(snap.chainId).toBe(1983);
-    const owner = "0x8064658ac55cbE281C39f45871752f10c821fE65";
+    expect(snap.chainId).toBe(1990);
+    const owner = "0xbD01CC9b08C44A1aB0959cFb39dF049C503A5234";
     const keys: Record<number, string> = {
-      1: "0x9DfcbB83df4c83924100F4Ac6975678E785F1A34",
-      2: "0xd478054b222fD527a9C1C2A4aAe0f173dEd9096D",
-      3: "0x665d280BFB6e9E9927136f531601D88281e9C0C7",
-      4: "0x9314411D1f45D1E5f9EC0D14A1323ad0EeB49310",
+      1: "0x89BB713B0aD5D7F9Da7A26E11E405F3E35A07491",
+      2: "0x8f37BA4C2E11Fab2918573e123d04e2b0e1cAf1e",
+      3: "0xE0fb2fF9CD032BC49c752b8D136ce8b89EA424BD",
+      4: "0xeFA7186E2b1aE5f33cAf736bF9F632a5F2F5093d",
     };
     const { decodeFunctionData, encodeFunctionResult, parseAbi } = await import("viem");
     const abi = parseAbi(["function registry() view returns (address)", "function owner() view returns (address)", "function activeKey(uint8) view returns (address)", "function laneOf(address) view returns (uint8, bool)"]);
     const answer = (m: { id: number; method: string; params?: Array<{ data?: `0x${string}`; input?: `0x${string}` }> }) => {
-      if (m.method === "eth_chainId") return "0x7bf";
-      if (m.method === "eth_blockNumber") return "0x98f9c0";
+      if (m.method === "eth_chainId") return "0x7c6";
+      if (m.method === "eth_blockNumber") return "0xbac420";
       if (m.method !== "eth_call") throw new Error(`unexpected ${m.method}`);
       const data = (m.params?.[0]?.data ?? m.params?.[0]?.input)!;
       const call = decodeFunctionData({ abi, data });
@@ -418,7 +418,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
     await browse(async (b) => {
       const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
       const asked: string[] = [];
-      await page.route(/rpc\d?testnet\.qie\.digital/, async (route) => {
+      await page.route(/rpc\d?mainnet\.qie\.digital/, async (route) => {
         const body = JSON.parse(route.request().postData() ?? "null");
         const reply = (m: { id: number; method: string }) => (asked.push(m.method), { jsonrpc: "2.0", id: m.id, result: answer(m as never) });
         await route.fulfill({ contentType: "application/json", body: JSON.stringify(Array.isArray(body) ? body.map(reply) : reply(body)) });
@@ -429,7 +429,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
       expect(asked).toContain("eth_call");
       expect(await page.getByText(/local test chain/).count()).toBe(0);
       expect(await page.getByText(/Local chain/).count()).toBe(0);
-      if (process.env.WEB_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.WEB_SCREENSHOT_DIR, "account-testnet.png") });
+      if (process.env.WEB_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.WEB_SCREENSHOT_DIR, "account-mainnet.png") });
     });
   });
 

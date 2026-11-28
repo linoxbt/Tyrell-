@@ -1,12 +1,12 @@
 {
   "seedId": 1,
   "memories": [
-    "0x01a2221463de73ab9308c7c29fa53998",
-    "0x01a22216890072808cbcf2e62b2bba65",
-    "0x01a22216dc6a7bd98b50975e923ec0b5"
+    "0xedf29c1b5b7f20edfe941cc428cf6581",
+    "0x01a2235830157e96b76d5d19ce742aec",
+    "0x01a223589c057c0b9ccca7d367dd0b7c"
   ],
   "decisions": [
-    "0x01a22216890072808cbcf2e62b2bba65"
+    "0x01a2235830157e96b76d5d19ce742aec"
   ],
   "memoryEdges": 2
 }

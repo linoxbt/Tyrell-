@@ -13,7 +13,7 @@ The web app in `apps/web` is the human's window into Tyrell. It shows what the a
 | [`/console`](/console) | The operator console: your own deployment, after you sign in with its owner wallet |
 | [`/start`](/start) | Get started: connect your owner wallet, then the setup commands |
 | [`/playground`](/playground) | Live, in-browser demonstrations of the guarantees |
-| [`/playground/recorded`](/playground/recorded) | The same console with a recorded run on QIE testnet, read-only, no sign-in |
+| [`/playground/recorded`](/playground/recorded) | The same console with a recorded run on QIE mainnet, read-only, no sign-in |
 | `/docs` | This documentation |
 
 ## Signing in and data
@@ -45,7 +45,7 @@ TYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=$(cat ~/.tyrell/api-token)
 
 ### The recorded run
 
-[`/playground/recorded`](/playground/recorded) is the same console, read-only and without sign-in, fed from the static file `apps/web/public/snapshot.json`: a run of every process on QIE testnet (see `docs/TESTNET.md`). It says **Recorded run on QIE testnet · read-only** above the tabs. To record a new one from a running control process:
+[`/playground/recorded`](/playground/recorded) is the same console, read-only and without sign-in, fed from the static file `apps/web/public/snapshot.json`: a run of every process on QIE mainnet (see `docs/MAINNET-RUN.md`). It says **Recorded run on QIE mainnet · read-only** above the tabs. To record a new one from a running control process:
 
 ```sh
 pnpm tyrell snapshot --out apps/web/public/snapshot.json                    # memory contents left out
@@ -151,7 +151,7 @@ The Account tab reads the deployment the console is showing:
 
 Reads go through your wallet when it is on the deployment's chain, and through a public QIE RPC otherwise. Your role is **Owner** if your address is the registry's owner, a lane key if it is bound to a lane, and **Viewer** otherwise; until the registry has been read it shows as unknown.
 
-If the deployment is on a local test chain (chain 31337), there is no public RPC to read it from. The tab says so in plain words, and the keys are managed from the CLI on that machine (`pnpm tyrell revoke`). The page never offers to add or switch your wallet to a local chain. On the recorded run (QIE testnet) the tab reads the real keys through QIE's public RPC.
+If the deployment is on a local test chain (chain 31337), there is no public RPC to read it from. The tab says so in plain words, and the keys are managed from the CLI on that machine (`pnpm tyrell revoke`). The page never offers to add or switch your wallet to a local chain. On the recorded run (QIE mainnet) the tab reads the real keys through QIE's public RPC.
 
 ### Adding, replacing and revoking lane keys
 

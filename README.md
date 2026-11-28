@@ -117,7 +117,7 @@ Details: [docs/agents](https://tyrell-mu.vercel.app/docs/agents/overview).
 | Rebuild | Fresh rebuild digest matches live in every end-to-end test; 500 memories rebuild in under 3 s locally (2.6 s measured) |
 | Attack set | 10 of 10 (below) |
 | QIE testnet | Deployed and run on chain 1983 on 2026-11-28: M1 payment, incident with the AI judge, quarantine and blast radius, signer-leak drill reverted on-chain, a lane-key rotation, fresh rebuild digest match, attack set 10 of 10. Addresses and every transaction: [docs/TESTNET.md](docs/TESTNET.md). Source verification on the explorer is still pending (its indexer had not reached those blocks) |
-| Mainnet | Not deployed yet: it needs the owner's funded QIE Wallet. Owner run: [docs/MAINNET.md](docs/MAINNET.md); addresses and transactions go here once deployed (`pnpm tyrell evidence`) |
+| Mainnet | Deployed and run on chain 1990 on 2026-11-28, all four contracts source-verified: LaneRegistry [0x70C3…B5D8](https://mainnet.qie.digital/address/0x70C33d944A0De6AE1537E66e67Af32b14B70B5D8), MemoryAnchor [0x2E40…E8E3](https://mainnet.qie.digital/address/0x2E4053026Ff6505a40A86A8ce4D2e07F896EE8E3), TyrellLedger [0x3092…123b](https://mainnet.qie.digital/address/0x3092aAb99d8ED824D6CF7313a13F9df59Fbd123b), GuardedVault [0x7957…F708](https://mainnet.qie.digital/address/0x79574768ad1F4293823c7e3eef8e8f287A9cF708), on QUSDC. Incident with the AI judge, quarantine and blast radius, signer-leak drill reverted on-chain, fresh rebuild digest match, attack set 10 of 10. No payment was executed: the vault holds no QUSDC, so each rent proposal was recorded and blocked by R5 (the paid path ran on testnet). Every transaction: [docs/MAINNET-RUN.md](docs/MAINNET-RUN.md) |
 
 ### Attack set (T-20)
 
@@ -184,12 +184,16 @@ monitoring), rebuilt in Next.js with Tyrell's own content and data:
 
 - `/`: the landing page. Its product window, poisoned-source diagram, blast-radius and rebuild cards
   show the real projection, not placeholder data.
-- `/console`: the operator console. Overview (classes, decisions, payees, seeds), lineage graph,
-  blast radius per seed, decisions with what the model had read, timeline and incidents.
+- `/console`: the operator console, behind Sign-In with Ethereum. Overview (classes, decisions, payees,
+  seeds), lineage graph, blast radius per seed, decisions with what the model had read, timeline,
+  incidents and keys; every item opens its own page. It shows data only to the deployment's on-chain
+  owner (`LaneRegistry.owner()`).
+- `/playground/recorded`: the same console on a recorded run, for anyone, read-only.
 
-Control serves a read-only view document on `127.0.0.1:7878`. `TYRELL_API_URL=http://127.0.0.1:7878
-pnpm web:dev` shows it live. Without it, the web view serves `apps/web/public/snapshot.json` (write one
-with `pnpm tyrell snapshot --out apps/web/public/snapshot.json`), which is how the hosted demo runs.
+Control serves a read-only view document on `127.0.0.1:7878` (bearer token in `TYRELL_HOME/api-token`).
+`TYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=… SESSION_SECRET=… pnpm web:dev` shows it live in the
+console once the owner signs in. The recording is `apps/web/public/snapshot.json` (write one with
+`pnpm tyrell snapshot --include-bodies --out apps/web/public/snapshot.json`; demo data only).
 
 **Wallet connection** uses [Reown AppKit](https://reown.com/appkit): QIE Wallet and other browser wallets,
 plus mobile wallets over WalletConnect (QR code or deep link). Set `NEXT_PUBLIC_REOWN_PROJECT_ID` (from
@@ -198,10 +202,13 @@ web app falls back to browser wallets only. Either way, signing in is an EIP-436
 and the console's Account tab lets the owner wallet revoke a lane key.
 
 The hosted demo is the Vercel project `tyrell`, deployed from `apps/web` with `vercel deploy --prod`. Its
-recording is the QIE testnet run in [docs/TESTNET.md](docs/TESTNET.md), so the console's Account tab reads
-that deployment's lane keys from QIE's public RPC. To refresh it, write a new snapshot from a real run
-(`tyrell snapshot --include-bodies`, demo data only) and deploy again. The hosted site never gets
-`TYRELL_API_URL`: control and the signer hold lane keys and stay on the operator's machine. Social-card
+recording, on the playground at `/playground/recorded`, is the QIE mainnet run in
+[docs/MAINNET-RUN.md](docs/MAINNET-RUN.md), so its Account tab reads that deployment's lane keys from QIE's
+public RPC. To refresh it, write a new snapshot from a real run
+(`tyrell snapshot --include-bodies`, demo data only) and deploy again. Control and the signer hold lane
+keys and stay on the operator's machine; to show a live deployment in the hosted console, expose control's
+view API through a tunnel (`TYRELL_API_HOSTS`) and set `TYRELL_API_URL` and `TYRELL_API_TOKEN` in Vercel:
+only the owner's signed-in wallet sees it. Social-card
 URLs use `TYRELL_SITE_URL`, or the Vercel production domain when that is unset.
 
 ## Repo layout
@@ -212,7 +219,7 @@ contracts/   LaneRegistry, MemoryAnchor, TyrellLedger, GuardedVault, AgentRegist
 packages/    core (envelope, EIP-712, verifier, lineage, digest, policy) · chain · storage · ipc
 apps/        cli (tyrell) · control · steward (+ comparison agent) · ingest (sentinel) · signer · web
 scripts/     probe.ts, probe-wallet.html, scan-keys.mjs, gen-abi.ts, gen-playground.ts, test-report.ts
-docs/        MAINNET.md (the site's docs are in apps/web/content/docs)
+docs/        MAINNET.md (runbook), MAINNET-RUN.md and TESTNET.md (the real runs); the site's docs are in apps/web/content/docs
 ```
 
 ## Design origin

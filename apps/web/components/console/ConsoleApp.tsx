@@ -35,7 +35,7 @@ export interface ConsoleAppProps {
   /** The data; undefined while loading or when `gate` is shown. */
   view?: ViewDocument;
   error?: string;
-  /** A line above the content, e.g. "Recorded run on QIE testnet · read-only". */
+  /** A line above the content, e.g. "Recorded run on QIE mainnet · read-only". */
   notice?: React.ReactNode;
   /** Shown in the content area instead of the console (sign-in, not the owner, …). */
   gate?: React.ReactNode;

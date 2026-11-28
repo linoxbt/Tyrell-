@@ -132,7 +132,7 @@ Startup refuses to proceed unless each lane has exactly one active key. Refreshe
 
 ## The web app
 
-The Next.js web app in `apps/web` has the landing page, the [console](/console), a [get-started](/start) flow, the [playground](/playground) and these docs. The console reads one view document from `/api/view`, which proxies control's read-only API (`TYRELL_API_URL`) to the deployment's owner only, after Sign-In with Ethereum; the recorded run on QIE testnet (`public/snapshot.json`) is on the playground at `/playground/recorded`. See [Web console and wallet](/docs/guides/web-console-and-wallet).
+The Next.js web app in `apps/web` has the landing page, the [console](/console), a [get-started](/start) flow, the [playground](/playground) and these docs. The console reads one view document from `/api/view`, which proxies control's read-only API (`TYRELL_API_URL`) to the deployment's owner only, after Sign-In with Ethereum; the recorded run on QIE mainnet (`public/snapshot.json`) is on the playground at `/playground/recorded`. See [Web console and wallet](/docs/guides/web-console-and-wallet).
 
 ## Beyond one agent
 

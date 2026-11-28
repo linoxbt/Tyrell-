@@ -85,7 +85,7 @@ export function useConsoleAuth(): AuthState & { refresh: () => void } {
   return { ...auth, refresh };
 }
 
-/** The recorded run (public/snapshot.json, a QIE testnet run): read once, for the playground and the landing page. */
+/** The recorded run (public/snapshot.json, a QIE mainnet run): read once, for the playground and the landing page. */
 export function useRecording() {
   const [view, setView] = useState<ViewDocument>();
   const [error, setError] = useState("");

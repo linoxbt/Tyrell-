@@ -128,7 +128,7 @@ export function Recorded() {
       <div className="flex flex-col gap-3 rounded-[20px] bg-night p-6 text-snow sm:flex-row sm:items-center">
         <div>
           <div className="text-[17px] font-medium">A full end-to-end run, recorded</div>
-          <p className="mt-1 text-sm text-mist">Every process ran on QIE testnet: a poisoned token arrived, the AI judge flagged it, the source was quarantined and the payments stayed with the landlord. Explore it in the console.</p>
+          <p className="mt-1 text-sm text-mist">Every process ran on QIE mainnet: a poisoned token arrived, the AI judge flagged it, the source was quarantined and all 10 attacks were blocked. The vault held no QUSDC, so no payment was sent; the paid path ran on testnet. Explore it in the console.</p>
         </div>
         <Link href="/playground/recorded" className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-5 py-3 text-center text-[15px] transition-colors hover:bg-brand-deep sm:ml-auto">
           Explore the recorded run
