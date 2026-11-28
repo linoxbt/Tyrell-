@@ -89,6 +89,11 @@ export interface OwnerTx {
   label: string;
   to: Address;
   data: Hex;
+  /**
+   * With `waitEach`: after this transaction is mined, the page stops unless its receipt has a log from
+   * `address` whose topics start with `topics` (null matches any), e.g. the agent id a later step assumes.
+   */
+  expectLog?: { address: Address; topics: Array<Hex | null>; why: string };
 }
 
 /** The owner transactions still missing: lane keys not yet active, and the vault's daily cap. */
@@ -129,17 +134,32 @@ export async function pendingOwnerTxs(
  * Local page that connects QIE Wallet (EIP-6963, rdns me.qiewallet) and sends the owner transactions.
  * No key ever reaches the browser except the owner's own wallet. Calldata is prepared server-side.
  */
-export function ownerPageHtml(o: { chainId: number; chainName: string; rpcUrls: string[]; explorer?: string; owner: Address; txs: OwnerTx[] }): string {
-  const cfg = JSON.stringify({ ...o, chainIdHex: `0x${o.chainId.toString(16)}`, rdns: QIE_WALLET_RDNS }).replace(/</g, "\\u003c");
+export function ownerPageHtml(o: {
+  chainId: number;
+  chainName: string;
+  rpcUrls: string[];
+  explorer?: string;
+  owner: Address;
+  txs: OwnerTx[];
+  /** Wait for each transaction to be mined (and succeed) before sending the next: for steps that depend on earlier ones. */
+  waitEach?: boolean;
+  /** Plain-text paragraphs shown above the list (escaped). */
+  intro?: string[];
+  title?: string;
+}): string {
+  const { intro, title, ...rest } = o;
+  const cfg = JSON.stringify({ ...rest, waitEach: !!o.waitEach, chainIdHex: `0x${o.chainId.toString(16)}`, rdns: QIE_WALLET_RDNS }).replace(/</g, "\\u003c");
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Tyrell setup: owner transactions</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title ?? "Tyrell setup: owner transactions")}</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px}li{margin:6px 0}
-code{font:13px ui-monospace,monospace}.ok{color:#1a7f37}.err{color:#cf222e}button{font:inherit;padding:8px 16px}</style></head>
-<body><h1>Tyrell setup</h1>
-<p>Sign these with the owner wallet <code id="owner"></code> on chain <code id="chain"></code>. Each is a separate transaction.</p>
+code{font:13px ui-monospace,monospace;word-break:break-all}.ok{color:#1a7f37}.err{color:#cf222e}button{font:inherit;padding:8px 16px}</style></head>
+<body><h1>${esc(title ?? "Tyrell setup")}</h1>
+${(intro ?? []).map((p) => `<p>${esc(p)}</p>`).join("\n")}
+<p>Sign these with the owner wallet <code id="owner"></code> on chain <code id="chain"></code>. Each is a separate transaction${o.waitEach ? "; the page waits for each one to be mined before asking for the next" : ""}.</p>
 <ol id="txs"></ol><button id="go">Connect QIE Wallet and send</button><p id="status"></p>
 <script>
-const cfg = ${cfg};
+const cfg = ${cfg}; // key-scan: allow (calldata, the agent key's public consent signature and event topics: no key)
 const $ = (id) => document.getElementById(id);
 $("owner").textContent = cfg.owner; $("chain").textContent = cfg.chainName + " (" + cfg.chainId + ")";
 cfg.txs.forEach((t, i) => { const li = document.createElement("li"); li.id = "tx" + i; li.textContent = t.label; $("txs").appendChild(li); });
@@ -168,8 +188,21 @@ $("go").onclick = async () => {
       say("Confirm transaction " + (i + 1) + " of " + cfg.txs.length + " in the wallet");
       const hash = await p.request({ method: "eth_sendTransaction", params: [{ from: acct, to: cfg.txs[i].to, data: cfg.txs[i].data }] });
       $("tx" + i).innerHTML += ' <span class="ok">sent</span> <code>' + hash + "</code>";
+      if (!cfg.waitEach) continue;
+      say("Waiting for transaction " + (i + 1) + " to be mined…");
+      let rc = null;
+      for (let t = 0; !rc; t++) {
+        if (t > 300) throw new Error("transaction " + (i + 1) + " was not mined after 10 minutes");
+        await new Promise((r) => setTimeout(r, 2000));
+        rc = await p.request({ method: "eth_getTransactionReceipt", params: [hash] });
+      }
+      if (rc.status !== "0x1") throw new Error("transaction " + (i + 1) + " reverted: nothing after it was sent");
+      const ex = cfg.txs[i].expectLog;
+      if (ex && !rc.logs.some((l) => l.address.toLowerCase() === ex.address.toLowerCase() && ex.topics.every((t, k) => t === null || (l.topics[k] || "").toLowerCase() === t.toLowerCase())))
+        throw new Error("transaction " + (i + 1) + ": " + ex.why);
+      $("tx" + i).innerHTML += ' <span class="ok">mined</span>';
     }
-    say("All sent. The terminal will confirm once they are mined.", "ok");
+    say(cfg.waitEach ? "All done: every transaction was mined." : "All sent. The terminal will confirm once they are mined.", "ok");
   } catch (e) { say("Stopped: " + (e && e.message ? e.message : e), "err"); }
 };
 </script></body></html>`;

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tyrell: take over your deployment</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px}li{margin:6px 0}
+code{font:13px ui-monospace,monospace;word-break:break-all}.ok{color:#1a7f37}.err{color:#cf222e}button{font:inherit;padding:8px 16px}</style></head>
+<body><h1>Tyrell: take over your deployment</h1>
+<p>This page hands the Tyrell deployment on mainnet to your QIE Wallet (0x598d38471923034972FABf42D8eaBc60AE32ebfd) and sets up its agent. It holds only transaction data and the agent key's public consent signature: no key. Connect the wallet, then confirm each transaction; the page waits for each to be mined before the next.</p>
+<p>Accept ownership (LaneRegistry, MemoryAnchor): you become the owner who registers, rotates and revokes the lane keys and owns the memory anchor. The vault's admin role is granted to you by the current owner before this page.</p>
+<p>Bind grifs92041.qie: the agent registry checks on-chain that this QIE ID resolves to your address, and every agent you register is accountable to it.</p>
+<p>Register the agent: this deployment's agent-lane key 0x8f37BA4C2E11Fab2918573e123d04e2b0e1cAf1e becomes your agent #1 (pay and memory permissions, at most 5 per payment and 5 per UTC day, any registered payee). Its consent signature, valid until 2026-12-06, is included.</p>
+<p>Daily quota 5: the most all your agents may spend together per UTC day.</p>
+<p>Link: the vault may charge your agents and pays only through payForAgent from now on, agent-lane memories need the agent's memory permission, and the agents network may charge your agents for deals.</p>
+<p>Sign these with the owner wallet <code id="owner"></code> on chain <code id="chain"></code>. Each is a separate transaction; the page waits for each one to be mined before asking for the next.</p>
+<ol id="txs"></ol><button id="go">Connect QIE Wallet and send</button><p id="status"></p>
+<script>
+const cfg = {"chainId":1990,"chainName":"QIE Mainnet","rpcUrls":["https://rpc1mainnet.qie.digital","https://rpc2mainnet.qie.digital"],"explorer":"https://mainnet.qie.digital","owner":"0x598d38471923034972FABf42D8eaBc60AE32ebfd","txs":[{"label":"Accept ownership of LaneRegistry (0x70C33d944A0De6AE1537E66e67Af32b14B70B5D8)","to":"0x70C33d944A0De6AE1537E66e67Af32b14B70B5D8","data":"0x79ba5097"},{"label":"Accept ownership of MemoryAnchor (0x2E4053026Ff6505a40A86A8ce4D2e07F896EE8E3)","to":"0x2E4053026Ff6505a40A86A8ce4D2e07F896EE8E3","data":"0x79ba5097"},{"label":"Bind your account to grifs92041.qie","to":"0xb7e4514a027284e69f554E2fB73C1a0F47A333a1","data":"0xb5dd38130000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000e677269667339323034312e716965000000000000000000000000000000000000"},{"label":"Register agent \"steward\" (pay, memory)","to":"0xb7e4514a027284e69f554E2fB73C1a0F47A333a1","data":"0xa93eb14f0000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000006b15b02800000000000000000000000000000000000000000000000000000000000001a00000000000000000000000008f37ba4c2e11fab2918573e123d04e2b0e1caf1e0000000000000000000000003f43da82ec9a4f5285f10faf1f26eca7319e5da500000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000000000000004c4b4000000000000000000000000000000000000000000000000000000000004c4b400000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000773746577617264000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000041a69fba1b3f0bd58cc2305e35e066894b705d91c26f0f02aab526495929b05e6e4801caced84915e37d9dd3713a8b0085f5f3797a9e08aeab08df7de2f0f13dde1c00000000000000000000000000000000000000000000000000000000000000","expectLog":{"address":"0xb7e4514a027284e69f554E2fB73C1a0F47A333a1","topics":["0x136550f0ed4d6320c992a29875f53458f354ecaa6f7a426e5283fc5d565a600f","0x0000000000000000000000000000000000000000000000000000000000000001","0x000000000000000000000000598d38471923034972fabf42d8eabc60ae32ebfd","0x0000000000000000000000008f37ba4c2e11fab2918573e123d04e2b0e1caf1e"],"why":"the agent was not registered as agent #1 (someone registered another agent first): stop here and rebuild this page"}},{"label":"Set your daily quota shared by all agents","to":"0xb7e4514a027284e69f554E2fB73C1a0F47A333a1","data":"0x03ce33550000000000000000000000003f43da82ec9a4f5285f10faf1f26eca7319e5da500000000000000000000000000000000000000000000000000000000004c4b40"},{"label":"Allow your vault to charge your agents","to":"0xb7e4514a027284e69f554E2fB73C1a0F47A333a1","data":"0x6be3f3e000000000000000000000000079574768ad1f4293823c7e3eef8e8f287a9cf7080000000000000000000000000000000000000000000000000000000000000001"},{"label":"Point your vault at the agent registry (payments then go through payForAgent only)","to":"0x79574768ad1F4293823c7e3eef8e8f287A9cF708","data":"0x28342ecf000000000000000000000000b7e4514a027284e69f554e2fb73c1a0f47a333a1"},{"label":"Gate agent-lane memories on agent #1 (it needs the memory permission)","to":"0x2E4053026Ff6505a40A86A8ce4D2e07F896EE8E3","data":"0x480523ce000000000000000000000000b7e4514a027284e69f554e2fb73c1a0f47a333a10000000000000000000000000000000000000000000000000000000000000001"},{"label":"Allow the agents network to charge your agents for deals","to":"0xb7e4514a027284e69f554E2fB73C1a0F47A333a1","data":"0x6be3f3e0000000000000000000000000ca8f8e7280274ff8a61916c02594f7b369531be70000000000000000000000000000000000000000000000000000000000000001"}],"waitEach":true,"chainIdHex":"0x7c6","rdns":"me.qiewallet"}; // key-scan: allow (calldata, the agent key's public consent signature and event topics: no key)
+const $ = (id) => document.getElementById(id);
+$("owner").textContent = cfg.owner; $("chain").textContent = cfg.chainName + " (" + cfg.chainId + ")";
+cfg.txs.forEach((t, i) => { const li = document.createElement("li"); li.id = "tx" + i; li.textContent = t.label; $("txs").appendChild(li); });
+async function discover() {
+  const found = []; const on = (e) => found.push(e.detail);
+  window.addEventListener("eip6963:announceProvider", on);
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+  await new Promise((r) => setTimeout(r, 600));
+  window.removeEventListener("eip6963:announceProvider", on);
+  return found.find((p) => p.info.rdns === cfg.rdns)?.provider || window.qie;
+}
+$("go").onclick = async () => {
+  const say = (m, cls) => { $("status").textContent = m; $("status").className = cls || ""; };
+  try {
+    const p = await discover();
+    if (!p) return say("QIE Wallet not found. Install it, unlock it and reload.", "err");
+    const [acct] = await p.request({ method: "eth_requestAccounts" });
+    if (acct.toLowerCase() !== cfg.owner.toLowerCase()) return say("Connected " + acct + ", but the owner is " + cfg.owner + ". Switch account in the wallet.", "err");
+    try { await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: cfg.chainIdHex }] }); }
+    catch (e) {
+      if (e && e.code === 4902) await p.request({ method: "wallet_addEthereumChain", params: [{ chainId: cfg.chainIdHex, chainName: cfg.chainName,
+        nativeCurrency: { name: "QIE", symbol: "QIEV3", decimals: 18 }, rpcUrls: cfg.rpcUrls, blockExplorerUrls: cfg.explorer ? [cfg.explorer] : [] }] });
+      else throw e;
+    }
+    for (let i = 0; i < cfg.txs.length; i++) {
+      say("Confirm transaction " + (i + 1) + " of " + cfg.txs.length + " in the wallet");
+      const hash = await p.request({ method: "eth_sendTransaction", params: [{ from: acct, to: cfg.txs[i].to, data: cfg.txs[i].data }] });
+      $("tx" + i).innerHTML += ' <span class="ok">sent</span> <code>' + hash + "</code>";
+      if (!cfg.waitEach) continue;
+      say("Waiting for transaction " + (i + 1) + " to be mined…");
+      let rc = null;
+      for (let t = 0; !rc; t++) {
+        if (t > 300) throw new Error("transaction " + (i + 1) + " was not mined after 10 minutes");
+        await new Promise((r) => setTimeout(r, 2000));
+        rc = await p.request({ method: "eth_getTransactionReceipt", params: [hash] });
+      }
+      if (rc.status !== "0x1") throw new Error("transaction " + (i + 1) + " reverted: nothing after it was sent");
+      const ex = cfg.txs[i].expectLog;
+      if (ex && !rc.logs.some((l) => l.address.toLowerCase() === ex.address.toLowerCase() && ex.topics.every((t, k) => t === null || (l.topics[k] || "").toLowerCase() === t.toLowerCase())))
+        throw new Error("transaction " + (i + 1) + ": " + ex.why);
+      $("tx" + i).innerHTML += ' <span class="ok">mined</span>';
+    }
+    say(cfg.waitEach ? "All done: every transaction was mined." : "All sent. The terminal will confirm once they are mined.", "ok");
+  } catch (e) { say("Stopped: " + (e && e.message ? e.message : e), "err"); }
+};
+</script></body></html>

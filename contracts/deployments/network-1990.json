@@ -1,0 +1,11 @@
+{
+  "admin": "0x598d38471923034972FABf42D8eaBc60AE32ebfd",
+  "agentNetwork": "0xCA8f8e7280274fF8a61916c02594F7B369531BE7",
+  "agentRegistry": "0xb7e4514a027284e69f554E2fB73C1a0F47A333a1",
+  "arbiter": "0xbD01CC9b08C44A1aB0959cFb39dF049C503A5234",
+  "chainId": 1990,
+  "eoaCouncil": true,
+  "qieId": "0x8777d01d509D0eA71FB38F88F79867da558d5018",
+  "startBlock": 12239885,
+  "testQieId": false
+}

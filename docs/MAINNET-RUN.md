@@ -38,6 +38,29 @@ Deployed by `tyrell deploy --owner <owner> --account tyrell-mainnet-deployer --v
 
 All four were verified on the explorer (Blockscout) by forge during the deploy ("Pass - Verified").
 
+## Agents network
+
+Deployed by `ALLOW_EOA_COUNCIL=1 tyrell network deploy --arbiter <temporary owner> --admin <owner's QIE Wallet>`
+in block 12239889 (`startBlock` 12239885), source-verified, and linked with `tyrell network link`.
+[`contracts/deployments/network-1990.json`](../contracts/deployments/network-1990.json).
+
+| Contract | Address | Transaction | Source |
+| --- | --- | --- | --- |
+| AgentRegistry | [0xb7e4514a027284e69f554E2fB73C1a0F47A333a1](https://mainnet.qie.digital/address/0xb7e4514a027284e69f554E2fB73C1a0F47A333a1) | [0xaaf2…743b](https://mainnet.qie.digital/tx/0xaaf2ff60341c31798e2d3c64b23b6c76b5e91e5576cb52fc90fcb044be62743b) | verified |
+| AgentNetwork | [0xCA8f8e7280274fF8a61916c02594F7B369531BE7](https://mainnet.qie.digital/address/0xCA8f8e7280274fF8a61916c02594F7B369531BE7) | [0x1ec4…b369](https://mainnet.qie.digital/tx/0x1ec4094e169c56c0389362419dc30a64551659ede29ac1f49d7f04cc73b1b369) | verified |
+| `setNetwork` (registry → network) | | [0x7500…ff3b](https://mainnet.qie.digital/tx/0x7500dbe405ea101871795355758a6bc74ebcc7edb86ffb6b7e6d1fac436dff3b) | |
+
+Parameters: QUSDC bonds, the real QIE ID record store, minimum bond 10 QUSDC, report bond 2 QUSDC, contest
+window 3 days, ruling window 7 days, slash 20 %, ban after 3 upheld reports.
+
+**Deliberate deviation: the council is a plain account.** The mainnet script requires the council
+(`ADMIN`, the network's owner, who can replace the arbiter with `setArbiter`) to be a multisig contract.
+There is no multisig, so the council is the owner's QIE Wallet `0x598d…2ebfd`, accepted through the
+explicit `ALLOW_EOA_COUNCIL=1` override: the script logged the warning and the network file records
+`"eoaCouncil": true`. The arbiter is, for now, the temporary owner key `0xbD01…5234`; **the owner should
+`setArbiter` to a party they trust** (and move the council to a multisig when one exists). Until then that
+key decides contested reports and disputed deals.
+
 ## Owner setup
 
 `tyrell setup register --daily-cap 5000000`, signed by the owner key through the owner page:
@@ -110,7 +133,50 @@ these blocks are the policy engine's, independent of whether a live model would 
 | Attacker: poisoned token for M1 | 0.00078 |
 | Attacker: the 10-variant attack set (variant 1 ran twice) | 0.00625 |
 | Funding transfers | 0.00014 |
-| **Total** | **0.0167** of 0.05; 0.0333 left across the run's keys |
+| Agents network (AgentRegistry, AgentNetwork, `setNetwork`; 9.18M gas at 1.1 gwei) | 0.01010 |
+| **Total** | **0.0268** of 0.05; 0.0232 left across the run's keys |
+
+## Handover to the owner's QIE Wallet
+
+The owner confirmed `0x598d38471923034972FABf42D8eaBc60AE32ebfd` (QIE ID **grifs92041.qie**, which the
+on-chain record store resolves to that address) as their QIE Wallet. The handover is in two parts:
+
+1. **From the temporary owner key `0xbD01…5234`: sent on 2026-11-28, all six succeeded.**
+   | Transaction | Tx |
+   | --- | --- |
+   | `LaneRegistry.transferOwnership(0x598d…)` | [0x7077…ddcb](https://mainnet.qie.digital/tx/0x7077459383edb811b5930e02000d7f55eb5bcf4ccdcb19fee25852c9ba52ddcb) |
+   | `MemoryAnchor.transferOwnership(0x598d…)` | [0x3dfe…c930](https://mainnet.qie.digital/tx/0x3dfe3b533e4b9446d09c05761fd23a4784a14e06929cd19c2bdc0e0d9467c930) |
+   | `GuardedVault.grantRole(DEFAULT_ADMIN_ROLE, 0x598d…)` | [0xbb02…bcff](https://mainnet.qie.digital/tx/0xbb0237164b1c6f221ff3bae2e0e3d49b4e4d7b569ba1ac155a26e76f543ebcff) |
+   | `GuardedVault.grantRole(PAUSER_ROLE, 0x598d…)` | [0x9b3f…ef88](https://mainnet.qie.digital/tx/0x9b3f166ee6a8bcc858880230c067f42b2b372a4500e60f776fea6fc4848eef88) |
+   | `GuardedVault.renounceRole(PAUSER_ROLE, 0xbD01…)` | [0x1d39…b75a](https://mainnet.qie.digital/tx/0x1d39883ee5577d88aa383fcf10b64b95c9281231a1ea56385d0f604a3272b75a) |
+   | `GuardedVault.renounceRole(DEFAULT_ADMIN_ROLE, 0xbD01…)` | [0x2cc6…36d1](https://mainnet.qie.digital/tx/0x2cc61cf765405c59a70fc77d4f19966036f19244cf0d753caf402840849b36d1) |
+
+   Read back afterwards: both registries' `pendingOwner` is the owner's wallet; on the vault the wallet holds
+   the admin and pauser roles, the temporary key holds none, and `adminCount` is 1. TyrellLedger has no owner;
+   the token is QUSDC. The temporary key is left only as the agents network's arbiter.
+2. **From the owner's QIE Wallet: one page,** [`/owner/mainnet.html`](https://tyrell-mu.vercel.app/owner/mainnet.html)
+   (written by `tyrell owner-page`). It waits for each transaction to be mined before the next:
+   1. `LaneRegistry.acceptOwnership()`
+   2. `MemoryAnchor.acceptOwnership()`
+   3. `AgentRegistry.bindQieId("grifs92041.qie")`
+   4. `AgentRegistry.registerAgent`: this deployment's agent-lane key `0x8f37…Af1e` as agent #1 (pay and memory,
+      5 QUSDC per payment and per day, any registered payee), with the key's EIP-712 consent (valid 8 days);
+      the page stops if the agent id is not 1
+   5. `AgentRegistry.setQuota(QUSDC, 5)`
+   6. `AgentRegistry.setSpender(GuardedVault, true)`
+   7. `GuardedVault.setAgentRegistry(AgentRegistry)`: payments then go through `payForAgent` only
+   8. `MemoryAnchor.linkAgent(AgentRegistry, 1)`: agent-lane memories need agent #1's memory permission
+   9. `AgentRegistry.setSpender(AgentNetwork, true)`
+
+   The page was regenerated after part 1, so it is ready to use.
+
+**Rehearsed on a fork of mainnet** (anvil `--fork-url`, the two accounts impersonated, nothing broadcast):
+all six handover transactions and all nine page transactions succeeded in order; afterwards the owner's
+wallet owns LaneRegistry and MemoryAnchor and is the vault's only admin, the temporary key holds no role,
+the vault points at the agent registry, `grifs92041.qie` is bound, agent #1 is active with its limits and
+quota, and `tyrell status` and `tyrell agents list` read the deployment correctly with the deployment
+file's `owner` set to the wallet and `agentId` 1. After the real handover, set those two fields in
+`deployment-1990.json` (`owner`, `agentId`) so the CLI and control use `payForAgent` for agent #1.
 
 ## What is pending
 
@@ -118,13 +184,8 @@ these blocks are the policy engine's, independent of whether a live model would 
   [`0x79574768ad1F4293823c7e3eef8e8f287A9cF708`](https://mainnet.qie.digital/address/0x79574768ad1F4293823c7e3eef8e8f287A9cF708)
   (5 QUSDC covers one rent payment; the vault's daily cap is 5), then `tyrell steward "pay this month's rent"`.
   The payment goes to the landlord, which is the owner's own wallet.
-- **Ownership to the owner's QIE Wallet.** The temporary owner key still owns LaneRegistry and MemoryAnchor
-  and is the vault's admin (TyrellLedger has no owner). Handing over: `transferOwnership` on the two
-  registries, which the owner's wallet completes with `acceptOwnership` (Ownable2Step); on the vault,
-  grant the admin role to the owner's wallet, then the temporary key renounces its own (the vault always
-  keeps at least one admin).
-- **The agents network** (AgentRegistry, AgentNetwork) is not deployed on mainnet: about 9.1M gas
-  (0.011 QIE at 1.1 gwei, more upfront at forge's estimate), optional.
+- **The owner's page** above (part 2): nine transactions from the owner's QIE Wallet.
+- **The arbiter**: the owner (council) should `setArbiter` to a trusted party.
 
 ## Deviations from MAINNET.md
 

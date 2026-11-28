@@ -30,6 +30,7 @@ The script `contracts/script/DeployNetwork.s.sol` reads these from the environme
 | `BOND_TOKEN` | QUSDC on mainnet (and must be) | Bond token |
 | `ARBITER` | required | The arbiter |
 | `ADMIN` | `ARBITER` off mainnet; required on mainnet | The network's owner (council). On mainnet it must be a contract (a multisig) and not the arbiter, so the council can really replace a compromised arbiter |
+| `ALLOW_EOA_COUNCIL` | off | Mainnet only, a deliberate deviation: `1` accepts a council that is a plain account rather than a multisig (it must still not be the arbiter). The script logs a warning and the deployment file records `"eoaCouncil": true`. Use it only when no multisig exists, and move the council to one later |
 | `QIE_ID` | the real store on mainnet (and must be); a new `TestQieId` elsewhere | QIE ID record store |
 | `MIN_BOND`, `REPORT_BOND` | `10e6`, `2e6` | Base units |
 | `CONTEST_WINDOW`, `RULE_WINDOW` | 3 days, 7 days | Seconds |

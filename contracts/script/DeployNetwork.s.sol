@@ -19,6 +19,9 @@ import {IQieId} from "../src/interfaces/IQieId.sol";
 ///      mainnet, where it must be a contract and differ from ARBITER, so the council can really replace a
 ///      compromised arbiter; defaults to ARBITER elsewhere), and optionally QIE_ID (must be the real store on mainnet),
 ///      MIN_BOND, REPORT_BOND (base units), CONTEST_WINDOW and RULE_WINDOW (seconds), SLASH_BPS, BAN_AFTER.
+///      ALLOW_EOA_COUNCIL=1 (mainnet only, a deliberate deviation): accept a council that is a plain account
+///      rather than a multisig contract. It must still differ from the arbiter. Logged, and recorded as
+///      `eoaCouncil: true` in the deployment file, so it is never silent.
 contract DeployNetwork is Script {
     uint256 internal constant QIE_MAINNET = 1990;
     address internal constant QIE_ID_MAINNET = 0x8777d01d509D0eA71FB38F88F79867da558d5018;
@@ -39,7 +42,13 @@ contract DeployNetwork is Script {
         p.banAfter = uint8(vm.envOr("BAN_AFTER", uint256(3)));
         require(bondToken != address(0) && p.arbiter != address(0) && admin != address(0), "BOND_TOKEN, ARBITER and ADMIN required");
         require(!mainnet || (bondToken == QUSDC_MAINNET && qieId == QIE_ID_MAINNET), "on QIE mainnet: QUSDC bonds and the real QIE ID store only");
-        require(!mainnet || (admin != p.arbiter && admin.code.length > 0), "on QIE mainnet: ADMIN must be a multisig contract, not the arbiter");
+        bool eoaCouncil = mainnet && admin.code.length == 0 && vm.envOr("ALLOW_EOA_COUNCIL", false);
+        require(!mainnet || admin != p.arbiter, "on QIE mainnet: ADMIN must be a multisig contract, not the arbiter");
+        require(!mainnet || admin.code.length > 0 || eoaCouncil, "on QIE mainnet: ADMIN must be a multisig contract, not the arbiter");
+        if (eoaCouncil) {
+            console2.log("WARNING: ALLOW_EOA_COUNCIL=1: the council (ADMIN) is a plain account, not a multisig:", admin);
+            console2.log("WARNING: one key can replace the arbiter. Move the council to a multisig when one exists.");
+        }
 
         uint256 startBlock = block.number;
         vm.startBroadcast();
@@ -61,6 +70,8 @@ contract DeployNetwork is Script {
         vm.serializeAddress(k, "qieId", qieId);
         vm.serializeAddress(k, "admin", admin);
         vm.serializeAddress(k, "arbiter", arbiter);
+        // on mainnet a council without code can only come from ALLOW_EOA_COUNCIL=1: record the deviation
+        vm.serializeBool(k, "eoaCouncil", block.chainid == QIE_MAINNET && admin.code.length == 0);
         vm.serializeBool(k, "testQieId", block.chainid != QIE_MAINNET && qieId != QIE_ID_MAINNET);
         vm.serializeAddress(k, "agentRegistry", address(registry));
         string memory json = vm.serializeAddress(k, "agentNetwork", address(network));

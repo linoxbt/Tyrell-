@@ -92,5 +92,24 @@ contract DeployScriptsTest is Test {
         s = new DeployNetworkNoWrite();
         vm.expectRevert(bytes("on QIE mainnet: QUSDC bonds and the real QIE ID store only"));
         s.run();
+
+        // ALLOW_EOA_COUNCIL=1 (a deliberate mainnet deviation): a plain-account council, never the arbiter
+        vm.setEnv("QIE_ID", vm.toString(QIE_ID));
+        address eoa = makeAddr("eoa-council");
+        vm.setEnv("ADMIN", vm.toString(eoa));
+        s = new DeployNetworkNoWrite();
+        vm.expectRevert(bytes("on QIE mainnet: ADMIN must be a multisig contract, not the arbiter"));
+        s.run(); // without the flag, an EOA council is refused
+        vm.setEnv("ALLOW_EOA_COUNCIL", "true");
+        vm.setEnv("ADMIN", vm.toString(arbiter));
+        s = new DeployNetworkNoWrite();
+        vm.expectRevert(bytes("on QIE mainnet: ADMIN must be a multisig contract, not the arbiter"));
+        s.run(); // the flag never allows the arbiter as its own council
+        vm.setEnv("ADMIN", vm.toString(eoa));
+        (registry, network, qieId) = new DeployNetworkNoWrite().run();
+        assertEq(network.owner(), eoa);
+        assertEq(network.arbiter(), arbiter);
+        assertEq(registry.network(), address(network));
+        vm.setEnv("ALLOW_EOA_COUNCIL", "false");
     }
 }

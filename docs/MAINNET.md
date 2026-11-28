@@ -81,6 +81,20 @@ pnpm tyrell network deploy --arbiter <arbiter> --admin <council multisig> --acco
 pnpm tyrell network link
 ```
 
+With no multisig available, `ALLOW_EOA_COUNCIL=1` accepts a plain-account council (never the arbiter): a
+deliberate deviation, logged by the script and recorded as `"eoaCouncil": true` in the network file. The
+mainnet run used it ([MAINNET-RUN.md](MAINNET-RUN.md)).
+
+To hand the deployment to the owner's QIE Wallet and set up its agent from one page, after the current
+owner has sent `transferOwnership` on LaneRegistry and MemoryAnchor and granted the vault's admin role:
+
+```sh
+pnpm tyrell owner-page --human <QIE Wallet address> --qie-id <name>.qie --out apps/web/public/owner/mainnet.html
+```
+
+The page waits for each transaction to be mined before the next (accept ownership, bind, register the
+agent with its key's consent, quota, link the vault), and stops if the agent id is not the one it expects.
+
 Then, from QIE Wallet: `agents bind`, `agents register`, `agents link-vault` (see the docs, Agents network
 → Deploy and CLI). After `link-vault` the vault pays only through `payForAgent`.
 

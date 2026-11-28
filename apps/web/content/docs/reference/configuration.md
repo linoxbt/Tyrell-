@@ -160,7 +160,7 @@ Each scan reads at most 200 transfer events (the rest are summarised in one obse
 
 There is no `CONTROL` variable any more: the vault lets whichever key is the active control-lane key pause it, read live from the `LaneRegistry`, so the control key needs no vault role and rotating it needs no vault change. (`tyrell deploy` still passes it; the script ignores it.)
 
-The agents network has its own script, `contracts/script/DeployNetwork.s.sol` (`tyrell network deploy`): `BOND_TOKEN`, `ARBITER`, `ADMIN`, `QIE_ID`, `MIN_BOND`, `REPORT_BOND`, `CONTEST_WINDOW`, `RULE_WINDOW`, `SLASH_BPS`, `BAN_AFTER`. See [Deploy and CLI](/docs/agents/deploy-and-cli#1-deploy-the-network-once-per-chain).
+The agents network has its own script, `contracts/script/DeployNetwork.s.sol` (`tyrell network deploy`): `BOND_TOKEN`, `ARBITER`, `ADMIN`, `ALLOW_EOA_COUNCIL` (mainnet only, a logged deviation), `QIE_ID`, `MIN_BOND`, `REPORT_BOND`, `CONTEST_WINDOW`, `RULE_WINDOW`, `SLASH_BPS`, `BAN_AFTER`. See [Deploy and CLI](/docs/agents/deploy-and-cli#1-deploy-the-network-once-per-chain).
 
 ## Probe variables
 

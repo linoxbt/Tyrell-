@@ -149,6 +149,24 @@ program
   );
 
 program
+  .command("owner-page")
+  .description("Write a static owner page (QIE Wallet) that hands this deployment to --human and sets up its agent: accept ownership, bind the QIE ID, register the agent-lane key, quota, link the vault")
+  .requiredOption("--human <address>", "the new owner's QIE Wallet address", addressArg)
+  .requiredOption("--qie-id <name>", "their QIE ID (must resolve to --human)")
+  .requiredOption("--out <file>", "e.g. apps/web/public/owner/mainnet.html")
+  .option("--label <label>", "the agent's name", "steward")
+  .option("--per-tx <amount>", "most the agent may pay at once, in token units", "5")
+  .option("--daily <amount>", "most the agent may spend per UTC day, in token units", "5")
+  .option("--quota <amount>", "the human's daily quota across all agents, in token units", "5")
+  .option("--consent-days <days>", "how long the agent key's consent stays valid", "8")
+  .action(
+    run(async (o: { human: Address; qieId: string; out: string; label: string; perTx: string; daily: string; quota: string; consentDays: string }) => {
+      const { writeOwnerPage } = await import("./ownerPage.js");
+      print(await writeOwnerPage(o));
+    }),
+  );
+
+program
   .command("mcp")
   .description("Read-only MCP server for other agents, on stdio (reads control's local view API; holds no keys)")
   .action(

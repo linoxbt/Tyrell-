@@ -44,6 +44,7 @@ Each command runs as one process and loads only the keys it is allowed (see [Arc
 | [`verify`](#tyrell-verify) | data | Yes |
 | [`store-check`](#tyrell-store-check) | none | No |
 | [`mcp`](#tyrell-mcp) | none (reads control's view API with its token) | Yes |
+| [`owner-page`](#tyrell-owner-page) | agent (signs its consent; no transaction) | No |
 | [`agents …`](#tyrell-agents) | owner, in QIE Wallet (`consent`, `register`: agent) | No |
 | [`network …`](#tyrell-network) | owner, in QIE Wallet (`message`: agent; `deploy`: Foundry deployer) | No |
 
@@ -271,6 +272,20 @@ Revokes or rotates a lane key from QIE Wallet (owner). Serves a local page for t
 After a rotation, the old key file moves to `keys/retired/` and `addresses.json` is updated; restart that lane's process.
 
 On a deployment linked to an agent (`agents link-vault`), `--lane agent --rotate` also replaces that agent's registered key on the same page (`rotateAgentKey`, consented by the new key), so payments and agent memories keep working; the command waits for both transactions. A plain revoke of the agent lane prints a pointer to `tyrell agents rotate-key`.
+
+### tyrell owner-page
+
+Writes a static page that hands this deployment to a new owner's QIE Wallet and sets up its agent in one sitting: accept ownership of LaneRegistry and MemoryAnchor, bind their QIE ID, register this deployment's agent-lane key as their agent (with the key's EIP-712 consent, signed here), set their daily quota, then link the vault and MemoryAnchor to that agent. Steps already done are left out. The page checks the connected account and the chain, waits for each transaction to be mined before asking for the next, and stops if the agent was not given the id the linking steps assume. It holds calldata and the public consent signature only, never a key. If the current owner has not yet sent `transferOwnership` or granted the vault's admin role, the page says so at the top and the command reports `"ready": false`.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--human <address>` | required | The new owner's QIE Wallet |
+| `--qie-id <name>` | required | Their QIE ID (it must resolve to `--human` on-chain) |
+| `--out <file>` | required | Where to write the page, e.g. `apps/web/public/owner/mainnet.html` |
+| `--label <label>` | `steward` | The agent's name |
+| `--per-tx`, `--daily` | `5`, `5` | The agent's limits, in token units |
+| `--quota <amount>` | `5` | The human's daily quota across all their agents |
+| `--consent-days <days>` | `8` | How long the agent key's consent stays valid |
 
 ### tyrell mcp
 
