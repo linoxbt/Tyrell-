@@ -22,7 +22,7 @@ Tyrell always queries the `"qie"` record. The mainnet store returns the zero add
 
 ## AgentRegistry
 
-`constructor(IQieId qieIdStore_)`. EIP-712 domain: `TyrellAgentRegistry`, version `1`. The deployer may link the network once (`setNetwork`).
+`constructor(IQieId qieIdStore_)`. EIP-712 domain: `TyrellAgentRegistry`, version `1`. The deployer links the first network (`setNetwork`, once); after that the network's council can hand over to a successor (`proposeNetwork`, `acceptNetwork` after `NETWORK_HANDOVER_DELAY`).
 
 ### Constants and state
 
@@ -38,12 +38,15 @@ Tyrell always queries the `"qie"` record. The mainnet store returns the zero add
 | `qieIdStore` | `IQieId` (immutable) | The store bindings are checked against |
 | `deployer` | `address` (immutable) | May call `setNetwork` once |
 | `network` | `address` | The linked `AgentNetwork` (may `ban` and `unban`) |
+| `pendingNetwork`, `pendingNetworkAt` | `address`, `uint64` | A proposed successor network and when it can take over |
+| `NETWORK_HANDOVER_DELAY` | `7 days` | Wait between proposing and accepting a new network |
 | `humanOfQieId(bytes32)` | `address` | Who holds a binding for `keccak256(qieId)` |
 | `quota(human, token)` | `uint256` | Daily quota shared by the human's agents |
 | `isSpender(human, spender)` | `bool` | Contracts allowed to charge the human's agents |
 | `chargedBy(agentId, day, spender)` | `uint256` | What `spender` charged the agent on UTC `day`, less what it refunded: the most it can still refund |
 | `keyUsed(address)` | `bool` | Keys ever registered (never reusable) |
 | `banned(agentId)` | `bool` | Banned by the network |
+| `bannedAgentsOf(human)`, `bannedAgentsOfQieId(bytes32)` | `uint32` | Banned agents per human and per QIE ID (hash at the time of the ban); while either is non-zero the human registers no new agent |
 | `payeeAllowed(agentId, payeeId)` | `bool` | Delegated payees |
 
 ### Humans and QIE ID
@@ -104,16 +107,19 @@ Management calls revert with `UnknownAgent`, `NotYourAgent` or `AgentIsRevoked` 
 | Function | Access | Effect / reverts |
 | --- | --- | --- |
 | `setNetwork(address)` | deployer, once | `OnlyNetwork` (not the deployer), `NetworkAlreadySet`. Emits `NetworkSet`. |
-| `ban(agentId)` | the network | `OnlyNetwork`, `UnknownAgent`. Emits `AgentBanned`. |
-| `unban(agentId)` | the network | `OnlyNetwork`, `UnknownAgent`. Emits `AgentUnbanned`. |
+| `proposeNetwork(address next)` | the current network's `owner()` (council) | `OnlyNetwork` (no network yet, or not the council), `BadKey` (zero or the current network). Ready `NETWORK_HANDOVER_DELAY` later. Emits `NetworkProposed`. |
+| `cancelNetworkProposal()` | the council | `NoNetworkProposal`, `OnlyNetwork`. Emits `NetworkProposalCancelled`. |
+| `acceptNetwork()` | anyone, once ready | `NoNetworkProposal`, `NetworkProposalNotReady`. The old network can no longer ban or unban. Emits `NetworkSet`. |
+| `ban(agentId)` | the network | `OnlyNetwork`, `UnknownAgent`. Counts the ban against the agent's human and QIE ID; banning twice changes nothing. Emits `AgentBanned`. |
+| `unban(agentId)` | the network | `OnlyNetwork`, `UnknownAgent`. Works for a revoked agent too, and clears its count on the human and QIE ID. Emits `AgentUnbanned`. |
 
 ### Events
 
-`HumanBound(human, qieId, qieIdHash)` · `HumanFrozen(human, frozen)` · `QuotaSet(human, token, dailyQuota)` · `SpenderSet(human, spender, allowed)` · `AgentRegistered(agentId, human, key, label, metaHash)` · `AgentTokenSet(agentId, token)` · `AgentPermissionsSet(agentId, permissions)` · `AgentLimitsSet(agentId, perTxLimit, dailyLimit)` · `AgentPayeeSet(agentId, payeeId, allowed)` · `AgentAnyPayeeSet(agentId, anyPayee)` · `AgentRevoked(agentId, key, reason)` · `AgentKeyRotated(agentId, oldKey, newKey)` · `AgentBanned(agentId)` · `AgentUnbanned(agentId)` · `AgentSpent(agentId, human, payeeId, token, amount, spender)` · `AgentRefunded(agentId, human, token, amount, day, spender)` · `NetworkSet(network)`
+`HumanBound(human, qieId, qieIdHash)` · `HumanFrozen(human, frozen)` · `QuotaSet(human, token, dailyQuota)` · `SpenderSet(human, spender, allowed)` · `AgentRegistered(agentId, human, key, label, metaHash)` · `AgentTokenSet(agentId, token)` · `AgentPermissionsSet(agentId, permissions)` · `AgentLimitsSet(agentId, perTxLimit, dailyLimit)` · `AgentPayeeSet(agentId, payeeId, allowed)` · `AgentAnyPayeeSet(agentId, anyPayee)` · `AgentRevoked(agentId, key, reason)` · `AgentKeyRotated(agentId, oldKey, newKey)` · `AgentBanned(agentId)` · `AgentUnbanned(agentId)` · `AgentSpent(agentId, human, payeeId, token, amount, spender)` · `AgentRefunded(agentId, human, token, amount, day, spender)` · `NetworkSet(network)` · `NetworkProposed(next, readyAt)` · `NetworkProposalCancelled(next)`
 
 ### Errors
 
-`QieIdNotOwned(string)` · `NotBound(address)` · `NotYourAgent(uint256)` · `UnknownAgent(uint256)` · `AgentIsRevoked(uint256)` · `BadKey(address)` · `BadKeySignature()` · `SignatureExpired()` · `BadToken()` · `TooManyAgents()` · `NotSpender(address)` · `OverRefund(uint256 charged, uint256 amount)` · `AgentBlocked(bytes32 code)` · `OnlyNetwork()` · `NetworkAlreadySet()`
+`QieIdNotOwned(string)` · `NotBound(address)` · `NotYourAgent(uint256)` · `UnknownAgent(uint256)` · `AgentIsRevoked(uint256)` · `BadKey(address)` · `BadKeySignature()` · `SignatureExpired()` · `BadToken()` · `TooManyAgents()` · `NotSpender(address)` · `OverRefund(uint256 charged, uint256 amount)` · `AgentBlocked(bytes32 code)` · `OnlyNetwork()` · `NetworkAlreadySet()` · `HumanHasBannedAgent(address)` · `NoNetworkProposal()` · `NetworkProposalNotReady()`
 
 ### Registry codes
 
@@ -141,7 +147,7 @@ struct Params { address arbiter; uint256 minBond; uint256 reportBond; uint64 con
 constructor(IAgentRegistry registry, IERC20 bondToken, address owner, Params p)
 ```
 
-Reverts `BadParams` for zero addresses, zero amounts or windows, `slashBps` of 0 or above 10,000, or `banAfter` of 0. All parameters except the arbiter are immutable. `owner` (a council) is an `Ownable2Step` owner that can replace the arbiter; `renounceOwnership` reverts with `NoRenounce`. EIP-712 domain: `TyrellAgentNetwork`, version `1`. `MAX_OPEN_PER_REPORTER` is `5`.
+Reverts `BadParams` for zero addresses, zero amounts or windows, `slashBps` of 0 or above 10,000, or `banAfter` of 0. All parameters except the arbiter are immutable. `owner` (a council) is an `Ownable2Step` owner that can replace the arbiter; `renounceOwnership` reverts with `NoRenounce`. EIP-712 domain: `TyrellAgentNetwork`, version `1`. `MAX_OPEN_PER_REPORTER` is `5`, `MAX_FALSE_REPORTS` is `3`, `MAX_CREDITS_PER_PAIR` is `3`.
 
 ### Owner
 
@@ -156,25 +162,25 @@ Reverts `BadParams` for zero addresses, zero amounts or windows, `slashBps` of 0
 | Function | Access | Effect / reverts |
 | --- | --- | --- |
 | `bond(agentId, amount)` | anyone | `BadAmount`, `UnknownAgent`. Emits `Bonded`. |
-| `requestWithdrawal(agentId, amount)` | the agent's human | `NotHumanOf`, `BadAmount`, `BelowMinBond` (what is left must be 0 or at least `minBond`). Ready one `contestWindow` later. Emits `WithdrawalRequested`. |
+| `requestWithdrawal(agentId, amount)` | the agent's human | `NotHumanOf`, `Banned`, `BadAmount`, `BelowMinBond` (what is left must be 0 or at least `minBond`). Ready one `contestWindow` later. Emits `WithdrawalRequested`. |
 | `cancelWithdrawal(agentId)` | the agent's human | `NotHumanOf`, `NoWithdrawal`. Emits `WithdrawalCancelled`. |
-| `withdrawBond(agentId)` | the agent's human | `NotHumanOf`, `NoWithdrawal`, `WithdrawalNotReady`, `OpenReports`. Pays the requested amount, less anything slashed meanwhile. Emits `BondWithdrawn`. |
+| `withdrawBond(agentId)` | the agent's human | `NotHumanOf`, `Banned`, `NoWithdrawal`, `WithdrawalNotReady`, `OpenReports` (a report filed before the withdrawal was ready is still open; reports filed after it was ready don't block it). Pays the requested amount, less anything slashed meanwhile. Emits `BondWithdrawn`. |
 | `effectiveBond(agentId) view` | | `bondOf` minus any pending withdrawal |
 | `isBonded(agentId) view` | | `effectiveBond >= minBond` |
-| `bondOf(agentId)`, `pendingWithdrawal(agentId)`, `openReports(agentId)` | | state |
+| `bondOf(agentId)`, `pendingWithdrawal(agentId)`, `openReports(agentId)`, `lateOpenReports(agentId)` (open reports that don't block the pending withdrawal), `withdrawalEpoch(agentId)` | | state |
 
 ### Reports
 
 | Function | Access | Effect / reverts |
 | --- | --- | --- |
-| `fileReport(agentId, category, evidenceHash, evidenceCid) returns (reportId)` | bound humans | `NotBound`, `SelfReport`, `BadParams` (zero hash), `UnknownAgent`, `AlreadyReported` (one open report per agent), `TooManyOpenReports`, `ReportCooldown` (one `contestWindow` after the last report on that agent closed). Takes `reportBond`. Emits `ReportFiled`. |
+| `fileReport(agentId, category, evidenceHash, evidenceCid) returns (reportId)` | bound humans | `NotBound`, `SelfReport`, `BadParams` (zero hash), `UnknownAgent`, `TooManyFalseReports` (`MAX_FALSE_REPORTS` dismissed reports), `AlreadyReported` (one open report per agent), `TooManyOpenReports`, `ReportCooldown` (one `contestWindow` after the last report on that agent closed). Takes `reportBond`. Emits `ReportFiled`. |
 | `contest(reportId)` | the accused human | `NotHumanOf`, `WindowClosed`, `WrongStatus`. Takes `reportBond`. Emits `ReportContested`. |
-| `finalize(reportId)` | anyone | After the contest window: `WindowOpen`, `WrongStatus`. Refunds the reporter's bond only; nothing slashed. Emits `ReportUncontested`. |
-| `resolve(reportId, upheld)` | `arbiter` | Within `ruleWindow` of the contest: `OnlyArbiter`, `WrongStatus`, `WindowClosed`, `ArbiterConflict` (the arbiter filed it, is the accused, or holds the agent). Emits `ReportUpheld` (may ban) or `ReportDismissed`. |
+| `finalize(reportId)` | anyone | An Open report after `filedAt + contestWindow + ruleWindow` (nobody contested, nobody ruled): `WindowOpen`, `WrongStatus`. Refunds the reporter's bond only; nothing slashed. Emits `ReportUncontested`. |
+| `resolve(reportId, upheld)` | `arbiter` | A Contested report within `ruleWindow` of the contest, or an Open one (default judgment) after the contest window and within `ruleWindow` of its end: `OnlyArbiter`, `WrongStatus`, `WindowOpen`, `WindowClosed`, `ArbiterConflict` (the arbiter filed it, is the accused, or holds the agent). Upheld: slash to the reporter with their bond (and the contest bond, if any). Dismissed: the reporter's bond (and the contest bond back) to the accused, `falseReports` +1. Emits `ReportUpheld` (may ban) or `ReportDismissed`. |
 | `lapse(reportId)` | anyone | A contested report past `ruleWindow`: `WindowOpen`, `WrongStatus`. Refunds both bonds. Emits `ReportLapsed`. |
 | `appeal(agentId, evidenceCid)` | the agent's human | `NotHumanOf`, `NotBanned`. Emits `BanAppealed`. |
-| `unban(agentId, reason)` | `arbiter` | `OnlyArbiter`, `NotBanned`, `ArbiterConflict`. Resets `reportsUpheld`. Emits `BanLifted`. |
-| `report(reportId) view` | | `Report { agentId, reporter, accused, category, evidenceHash, evidenceCid, filedAt, contestedAt, status, slashed }`; `UnknownReport` |
+| `unban(agentId, reason)` | `arbiter` | `OnlyArbiter`, `NotBanned`, `ArbiterConflict`. Resets `reportsUpheld`; works for a revoked agent too. Emits `BanLifted`. |
+| `report(reportId) view` | | `Report { agentId, reporter, accused, category, evidenceHash, evidenceCid, filedAt, contestedAt, status, late, epoch, slashed }`; `UnknownReport` |
 | `reportCount() view`, `falseReports(human)`, `openReportsBy(reporter)`, `hasOpenReport(reporter, agentId)`, `lastReportClosed(reporter, agentId)` | | state |
 
 Status: `None`, `Open`, `Contested`, `Upheld`, `Dismissed`, `Uncontested`, `Lapsed`. Payouts are described in [Bonds, reports and penalties](/docs/agents/bonds-and-reports#penalties-and-payouts).
@@ -213,7 +219,7 @@ Every refund also gives the charge back to the paying agent and its human throug
 | Function | Returns |
 | --- | --- |
 | `reputation(agentId) view` | 0..1000, see [Reputation](/docs/agents/reputation) |
-| `record(agentId) view` | `Record { dealsCompleted, reportsUpheld, reportsDismissed, reportsUncontested, volume }` |
+| `record(agentId) view` | `Record { dealsCompleted, reportsUpheld, reportsDismissed, reportsUncontested, dealsCredited, volume }`. `dealsCredited` counts deals in `bondToken` of at least `reportBond`, at most `MAX_CREDITS_PER_PAIR` per pair of humans (`pairCredits`); only those raise reputation |
 | `stats(uint256[] agentIds) view` | `(bonds, pending, reputations)` for many agents in one call. `bonds` is `effectiveBond` (what `isBonded` and `reputation` use); `pending` is the withdrawal waiting to leave (still slashable); `bondOf = bonds + pending` |
 
 ### Events
@@ -222,7 +228,7 @@ Every refund also gives the charge back to the paying agent and its human throug
 
 ### Errors
 
-`NotBound` · `NotHumanOf` · `AgentNotActive` · `SelfReport` · `OpenReports` · `BelowMinBond` · `BadAmount` · `UnknownReport` · `UnknownDeal` · `WrongStatus` · `WindowClosed` · `WindowOpen` · `OnlyArbiter` · `ArbiterConflict` · `SameHuman` · `NotBonded` · `DeadlinePassed` · `DeadlineNotPassed` · `BadParams` · `TooManyOpenReports` · `AlreadyReported` · `ReportCooldown` · `NoWithdrawal` · `WithdrawalNotReady` · `NotBanned` · `MessageRejected(bytes32 code)` · `NoRenounce`
+`NotBound` · `NotHumanOf` · `AgentNotActive` · `SelfReport` · `OpenReports` · `BelowMinBond` · `BadAmount` · `UnknownReport` · `UnknownDeal` · `WrongStatus` · `WindowClosed` · `WindowOpen` · `OnlyArbiter` · `ArbiterConflict` · `SameHuman` · `NotBonded` · `DeadlinePassed` · `DeadlineNotPassed` · `BadParams` · `TooManyOpenReports` · `AlreadyReported` · `ReportCooldown` · `NoWithdrawal` · `WithdrawalNotReady` · `NotBanned` · `Banned(uint256)` · `TooManyFalseReports` · `MessageRejected(bytes32 code)` · `NoRenounce`
 
 ## GuardedVault additions
 

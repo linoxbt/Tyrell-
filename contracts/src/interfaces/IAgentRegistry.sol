@@ -64,6 +64,8 @@ interface IAgentRegistry {
     event AgentSpent(uint256 indexed agentId, address indexed human, bytes32 indexed payeeId, address token, uint256 amount, address spender);
     event AgentRefunded(uint256 indexed agentId, address indexed human, address token, uint256 amount, uint256 day, address spender);
     event NetworkSet(address network);
+    event NetworkProposed(address indexed next, uint64 readyAt);
+    event NetworkProposalCancelled(address indexed next);
 
     error QieIdNotOwned(string qieId);
     error NotBound(address human);
@@ -80,6 +82,9 @@ interface IAgentRegistry {
     error AgentBlocked(bytes32 code);
     error OnlyNetwork();
     error NetworkAlreadySet();
+    error HumanHasBannedAgent(address human);
+    error NoNetworkProposal();
+    error NetworkProposalNotReady();
 
     function isBound(address h) external view returns (bool);
     function humanOf(uint256 agentId) external view returns (address);
@@ -92,6 +97,7 @@ interface IAgentRegistry {
     function consume(uint256 agentId, bytes32 payeeId, address token, uint256 amount) external;
     function consumeDeal(uint256 agentId, bytes32 payeeId, address token, uint256 amount) external;
     function refund(uint256 agentId, address token, uint256 amount, uint256 day) external;
+    function banned(uint256 agentId) external view returns (bool);
     function ban(uint256 agentId) external;
     function unban(uint256 agentId) external;
 }

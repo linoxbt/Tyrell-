@@ -3511,6 +3511,19 @@ export const agentRegistryAbi = [
   },
   {
     "type": "function",
+    "name": "NETWORK_HANDOVER_DELAY",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "PERM_DEAL",
     "inputs": [],
     "outputs": [
@@ -3599,6 +3612,13 @@ export const agentRegistryAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "acceptNetwork",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -3874,6 +3894,44 @@ export const agentRegistryAbi = [
   },
   {
     "type": "function",
+    "name": "bannedAgentsOf",
+    "inputs": [
+      {
+        "name": "human",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "bannedAgentsOfQieId",
+    "inputs": [
+      {
+        "name": "qieIdHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "bindQieId",
     "inputs": [
       {
@@ -3882,6 +3940,13 @@ export const agentRegistryAbi = [
         "internalType": "string"
       }
     ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cancelNetworkProposal",
+    "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
@@ -4355,6 +4420,45 @@ export const agentRegistryAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pendingNetwork",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pendingNetworkAt",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "proposeNetwork",
+    "inputs": [
+      {
+        "name": "next",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -5151,6 +5255,38 @@ export const agentRegistryAbi = [
   },
   {
     "type": "event",
+    "name": "NetworkProposalCancelled",
+    "inputs": [
+      {
+        "name": "next",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "NetworkProposed",
+    "inputs": [
+      {
+        "name": "next",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "readyAt",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "NetworkSet",
     "inputs": [
       {
@@ -5257,12 +5393,33 @@ export const agentRegistryAbi = [
   },
   {
     "type": "error",
+    "name": "HumanHasBannedAgent",
+    "inputs": [
+      {
+        "name": "human",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "InvalidShortString",
     "inputs": []
   },
   {
     "type": "error",
     "name": "NetworkAlreadySet",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NetworkProposalNotReady",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NoNetworkProposal",
     "inputs": []
   },
   {
@@ -5437,6 +5594,32 @@ export const agentNetworkAbi = [
         "name": "",
         "type": "bytes32",
         "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_CREDITS_PER_PAIR",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_FALSE_REPORTS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -6027,6 +6210,25 @@ export const agentNetworkAbi = [
   },
   {
     "type": "function",
+    "name": "lateOpenReports",
+    "inputs": [
+      {
+        "name": "agentId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "messageDigest",
     "inputs": [
       {
@@ -6198,6 +6400,25 @@ export const agentNetworkAbi = [
   },
   {
     "type": "function",
+    "name": "pairCredits",
+    "inputs": [
+      {
+        "name": "pair",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "pendingOwner",
     "inputs": [],
     "outputs": [
@@ -6279,6 +6500,11 @@ export const agentNetworkAbi = [
           },
           {
             "name": "reportsUncontested",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "dealsCredited",
             "type": "uint32",
             "internalType": "uint32"
           },
@@ -6372,6 +6598,16 @@ export const agentNetworkAbi = [
             "name": "status",
             "type": "uint8",
             "internalType": "enum AgentNetwork.ReportStatus"
+          },
+          {
+            "name": "late",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "epoch",
+            "type": "uint32",
+            "internalType": "uint32"
           },
           {
             "name": "slashed",
@@ -6642,6 +6878,25 @@ export const agentNetworkAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "withdrawalEpoch",
+    "inputs": [
+      {
+        "name": "agentId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "event",
@@ -7196,6 +7451,17 @@ export const agentNetworkAbi = [
   },
   {
     "type": "error",
+    "name": "Banned",
+    "inputs": [
+      {
+        "name": "agentId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "BelowMinBond",
     "inputs": [
       {
@@ -7358,6 +7624,11 @@ export const agentNetworkAbi = [
         "internalType": "string"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "TooManyFalseReports",
+    "inputs": []
   },
   {
     "type": "error",

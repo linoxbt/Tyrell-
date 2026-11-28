@@ -63,5 +63,38 @@
     "deadline": "1795770000",
     "structHash": "0x52f0f5487868e37a7e6c2ff1bbfa9eca923d860a494cd45eab8f618721dd5fcf"
   },
+  "reinstatePayee": {
+    "payeeId": "0xb31e87746e5df8e176a423e2644450621f22a69858fe80cf24de4e3bc37f716b",
+    "nonce": "4",
+    "deadline": "1795770000",
+    "structHash": "0x911db7678b039639c93b1b6babfec7abde581887025aa317606b76d80ee18fd9"
+  },
+  "agentRegistry": "0x00000000000000000000000000000000000000C3",
+  "agentNetwork": "0x00000000000000000000000000000000000000D4",
+  "agentKey": "0x13905c034C126c674db1a8b674f49987cfb8550b",
+  "registerAgent": {
+    "human": "0x00000000000000000000000000000000000000E5",
+    "key": "0x13905c034C126c674db1a8b674f49987cfb8550b",
+    "deadline": "1795770000",
+    "digest": "0x028591e89becce3b111c2de879cc113a37029ecdef87a8af321351e9f92858dc",
+    "signature": "0x2e5aa5c060b58101b0439f2aa3cad8ae98e1a9727e6121a268b16a5bae6320690b09c40afe4471ec267f47a74fddfc5af1031a3e6626c2cbb9d09a764218de7a1b"
+  },
+  "rotateAgentKey": {
+    "agentId": "7",
+    "human": "0x00000000000000000000000000000000000000E5",
+    "key": "0x13905c034C126c674db1a8b674f49987cfb8550b",
+    "deadline": "1795770000",
+    "digest": "0x6351b2b9e4252a6bcd125e38fcd2273d18a6dd2a3a73523480d0ef221d23beef",
+    "signature": "0x045d49187681e94afe9bdbc5dedfe1c932bd4a206317de8719fba847e034ebe021b86f5db1c2300681c7d43abec6f904176fa30a6534ddd48c80a28b331a2f5f1b"
+  },
+  "agentMessage": {
+    "fromAgent": "7",
+    "toAgent": "9",
+    "bodyHash": "0x870320336fa10dcaeb0e775d9b9b6ba440ecc225cab61384516dae70efe81888",
+    "nonce": "42",
+    "deadline": "1795770000",
+    "digest": "0x0d2c3c757478a7446c41a701e1b13ffc64d434084beaa61287a1db5b6c27496b",
+    "signature": "0x7a4ab71d3b74ec6fefc669331fbb5c63b2d68e9570ec5cf12dfe1642c3ef54a56dc6fe8033d62d96acc0e8473af1c19d68dec33f80eb881a77057a44857686961b"
+  },
   "ledgerDomainSeparator": "0x74c64e0484cc0334608fad3881b85a9b56977a351a3b4a9e07daf83e14221933"
 }

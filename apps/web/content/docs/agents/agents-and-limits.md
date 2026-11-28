@@ -41,6 +41,7 @@ Rules:
 - The token can't be zero (`BadToken`).
 - The consent must be signed by the key for this caller (`BadKeySignature`) and not past its deadline (`SignatureExpired`).
 - At most `MAX_AGENTS` (64) active agents per human (`TooManyAgents`).
+- A human with a banned agent, or bound to a QIE ID that has one, registers no new agent until the ban is lifted (`HumanHasBannedAgent`): a ban can't be shed by revoking the agent and starting over. See [Bonds, reports and penalties](/docs/agents/bonds-and-reports#penalties-and-payouts).
 - Agent ids start at 1 and never change.
 
 From the CLI, in the deployment whose agent-lane key you are registering, the CLI signs the consent with that key for you:

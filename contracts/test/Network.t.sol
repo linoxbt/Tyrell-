@@ -165,6 +165,10 @@ contract NetworkTest is AgentsBase {
         vm.expectRevert(AgentNetwork.WindowOpen.selector);
         net.finalize(r);
         vm.warp(block.timestamp + WINDOW + 1);
+        // the arbiter may still give a default judgment: nobody can close it yet
+        vm.expectRevert(AgentNetwork.WindowOpen.selector);
+        net.finalize(r);
+        vm.warp(block.timestamp + RULE);
         vm.expectEmit(true, true, false, false, address(net));
         emit AgentNetwork.ReportUncontested(r, b1);
         net.finalize(r);
@@ -184,7 +188,7 @@ contract NetworkTest is AgentsBase {
         address[3] memory reporters = [carol, dave, owner];
         for (uint256 i; i < 3; ++i) {
             uint256 r = _report(reporters[i], b1);
-            vm.warp(block.timestamp + WINDOW + 1);
+            vm.warp(block.timestamp + WINDOW + RULE + 1);
             net.finalize(r);
         }
         (bool ok,) = agents.status(b1);
@@ -199,7 +203,7 @@ contract NetworkTest is AgentsBase {
         vm.expectRevert(AgentNetwork.AlreadyReported.selector);
         vm.prank(carol);
         net.fileReport(b1, 1, bytes32("again"), "");
-        vm.warp(block.timestamp + WINDOW + 1);
+        vm.warp(block.timestamp + WINDOW + RULE + 1);
         net.finalize(r);
         vm.expectRevert(AgentNetwork.ReportCooldown.selector);
         vm.prank(carol);

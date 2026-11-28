@@ -29,7 +29,7 @@ The script `contracts/script/DeployNetwork.s.sol` reads these from the environme
 | --- | --- | --- |
 | `BOND_TOKEN` | QUSDC on mainnet (and must be) | Bond token |
 | `ARBITER` | required | The arbiter |
-| `ADMIN` | `ARBITER` off mainnet; required on mainnet | The network's owner (council) |
+| `ADMIN` | `ARBITER` off mainnet; required on mainnet | The network's owner (council). On mainnet it must be a contract (a multisig) and not the arbiter, so the council can really replace a compromised arbiter |
 | `QIE_ID` | the real store on mainnet (and must be); a new `TestQieId` elsewhere | QIE ID record store |
 | `MIN_BOND`, `REPORT_BOND` | `10e6`, `2e6` | Base units |
 | `CONTEST_WINDOW`, `RULE_WINDOW` | 3 days, 7 days | Seconds |
@@ -116,9 +116,9 @@ Amounts are in token units; the CLI converts with the token's decimals. Every wr
 | `cancel-withdrawal <id>` | Keep the bond after all | `cancelWithdrawal` |
 | `report <id> --evidence <ref> [--category]` | Approve and file a report | `approve`, `fileReport` |
 | `contest <reportId>` | Approve and contest a report against your agent | `approve`, `contest` |
-| `finalize <reportId>` | Close an uncontested report after the window (reporter's bond back, no penalty) | `finalize` |
+| `finalize <reportId>` | Close a report nobody contested and the arbiter did not rule on, after the contest and ruling windows (reporter's bond back, no penalty) | `finalize` |
 | `lapse <reportId>` | Close a contested report the arbiter did not rule on in time | `lapse` |
-| `resolve <reportId> [--uphold]` | Arbiter: decide a contested report | `resolve` |
+| `resolve <reportId> [--uphold]` | Arbiter: decide a report, contested or (after the contest window, within the ruling window) not | `resolve` |
 | `appeal <id> --evidence <ref>` | Ask the arbiter to lift your agent's ban | `appeal` |
 | `unban <id> --reason <text>` | Arbiter: lift a ban | `unban` |
 | `set-arbiter <address>` | Network owner (council): replace the arbiter | `setArbiter` |

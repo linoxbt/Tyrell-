@@ -200,7 +200,7 @@ Public constants: the six typehashes (`ADD_PAYEE_TYPEHASH`, `REMOVE_PAYEE_TYPEHA
 
 ## GuardedVault
 
-Holds the agent's payment token. `pay` is the only way money leaves to anyone but the owner, and it re-checks on-chain what the policy engine checked off-chain. A leaked signer key can lose at most one day's capped spend, and only to payees the human registered. "Today" is `block.timestamp / 1 days` (UTC), the same boundary the policy engine uses. A token with no global daily cap cannot be paid at all.
+Holds the agent's payment token. `pay` is the only way money leaves to anyone but the owner, and it re-checks on-chain what the policy engine checked off-chain. A leaked signer key can only pay payees the human registered, within their caps. "Today" is `block.timestamp / 1 days` (UTC), the same boundary the policy engine uses: a calendar day, not a rolling 24 hours, so the worst case is one day's capped spend just before UTC midnight plus the next day's just after, twice the daily figure within seconds. `tyrell check caps` judges that two-day figure. A token with no global daily cap cannot be paid at all.
 
 ### Roles
 
@@ -289,4 +289,4 @@ All five together: 6,526,463 gas, about 0.0073 QIEV3 at the probe's mainnet gas 
 
 ## Tests
 
-The contracts have 147 Foundry tests, core and agents network together: unit tests, fuzz tests at 1,000 runs, invariants (for example, outflows only ever go to registered payees) and vectors signed by the TypeScript code, so on-chain and off-chain encodings cannot drift apart. Run them with `pnpm contracts:test`.
+The contracts have 167 Foundry tests, core and agents network together: unit tests, fuzz tests at 1,000 runs, invariants (for example, outflows only ever go to registered payees), tests of both deploy scripts including the mainnet guards, and vectors signed by the TypeScript code (memories, ledger actions, agent registration and key rotation, agent-to-agent messages), so on-chain and off-chain encodings cannot drift apart. Run them with `pnpm contracts:test`.

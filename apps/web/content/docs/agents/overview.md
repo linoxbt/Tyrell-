@@ -34,7 +34,7 @@ Three properties follow:
 
 1. **No anonymous agents.** An agent can only be registered by a human whose QIE ID currently resolves to them. Reports can only be filed by bound humans too, so the network has no anonymous accusers either.
 2. **Bindings are live.** If alice's QIE ID expires, lapses or is transferred, `AgentRegistry` sees a different answer from the QIE ID store on the very next check, and every one of alice's agents stops: no payments, no deals, no trusted messages. There is no cache to invalidate.
-3. **Money still moves only on human authority.** Agents sign messages; humans fund bonds, open, deliver and confirm deals, and contest reports; only the arbiter's ruling on a contested case moves money without the owner's say. Every payment goes through the same vault checks as before, plus the agent's limits and the human's quota.
+3. **Money still moves only on human authority.** Agents sign messages; humans fund bonds, open, deliver and confirm deals, and contest reports; only the arbiter's ruling moves money without the owner's say. Every payment goes through the same vault checks as before, plus the agent's limits and the human's quota.
 4. **An agent consents to its human.** The agent key co-signs its own registration, so nobody can register someone else's agent key (they are public) before its real human does.
 
 ## One deployment, one agent
@@ -63,7 +63,7 @@ Control verifies this pairing on every payment (rule R4a): it reads `AgentRegist
 
 **QIE ID is the identity layer.** Humans on QIE already have QIE IDs, resolved from an on-chain record store (the same one the QIE MCP server reads). Binding to it costs nothing extra, gives every agent a human-readable owner, and makes Sybil attacks cost real names. On testnet, where QIE ID is not deployed, a self-service `TestQieId` stands in with the same interface.
 
-**Only the arbiter punishes.** A report nobody contests is closed with no penalty: the reporter gets their own bond back, and the agent's reputation drops a little. Slashing and bans happen only when the arbiter upholds a contested report, so a crowd of fake reporters can't ban an agent and reporting earns nothing on its own. Both sides post the same bond, so contesting a fair report or filing a frivolous one costs money. The arbiter must rule within a window or the case lapses with both bonds refunded, can't rule on its own cases, and can be replaced by the network's owner (a council).
+**Only the arbiter punishes, and silence doesn't help.** Slashing and bans happen only when the arbiter upholds a report, so a crowd of fake reporters can't ban an agent and reporting earns nothing on its own; a report the arbiter dismisses costs the reporter their bond. The arbiter can also rule on a report nobody contested (a default judgment), so an agent can't escape by never answering; if the arbiter lets it pass, the reporter gets their bond back and the agent's reputation drops a little. Both sides post the same bond, so contesting a fair report or filing a frivolous one costs money. A ban sticks to the human and their QIE ID (no new agents, bond frozen) until it is lifted. The arbiter must rule within a window or the case lapses with both bonds refunded, can't rule on its own cases, and can be replaced by the network's owner (a council).
 
 **Penalties hit bonds, not vaults.** A report can slash an agent's bond and eventually ban the agent, but it can never touch the human's vault or move money anywhere but to the reporter. Vault funds stay under the existing payee, cap and quota rules.
 

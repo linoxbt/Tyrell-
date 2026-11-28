@@ -6,6 +6,11 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {IAgentRegistry} from "./interfaces/IAgentRegistry.sol";
 import {IQieId} from "./interfaces/IQieId.sol";
 
+/// @dev The network's owner is its council (Ownable).
+interface IOwnedNetwork {
+    function owner() external view returns (address);
+}
+
 /// @title AgentRegistry
 /// @notice Phase A of the agents network: N agents, 1 human, 1 shared quota.
 ///
@@ -34,9 +39,14 @@ contract AgentRegistry is IAgentRegistry, EIP712 {
     bytes32 public constant REGISTER_AGENT_TYPEHASH = keccak256("RegisterAgent(address human,address key,uint64 deadline)");
     bytes32 public constant ROTATE_AGENT_KEY_TYPEHASH = keccak256("RotateAgentKey(uint256 agentId,address human,address key,uint64 deadline)");
 
+    /// @dev A replacement network takes over this long after the council proposes it, so humans see it coming.
+    uint64 public constant NETWORK_HANDOVER_DELAY = 7 days;
+
     IQieId public immutable qieIdStore;
     address public immutable deployer;
     address public network;
+    address public pendingNetwork;
+    uint64 public pendingNetworkAt;
 
     mapping(address human => Human) private _humans;
     mapping(bytes32 qieIdHash => address human) public humanOfQieId;
@@ -49,6 +59,11 @@ contract AgentRegistry is IAgentRegistry, EIP712 {
     mapping(address key => uint256 agentId) private _agentOfKey;
     mapping(address key => bool) public keyUsed;
     mapping(uint256 agentId => bool) public banned;
+    /// @dev Banned agents per human and per QIE ID (hash, as bound when the ban landed). While either is non-zero
+    ///      the human registers no new agent: a ban can't be shed by revoking the agent and starting over.
+    mapping(address human => uint32) public bannedAgentsOf;
+    mapping(bytes32 qieIdHash => uint32) public bannedAgentsOfQieId;
+    mapping(uint256 agentId => bytes32) private _banQieIdHash;
     mapping(uint256 agentId => mapping(bytes32 payeeId => bool)) public payeeAllowed;
     mapping(uint256 agentId => mapping(uint256 day => uint256)) private _agentSpent;
     /// @dev What each spender charged each agent on each day: the most it may later refund.
@@ -109,6 +124,9 @@ contract AgentRegistry is IAgentRegistry, EIP712 {
     ///         only the holder of the agent key can consent to being this human's agent.
     function registerAgent(NewAgent calldata n, uint64 deadline, bytes calldata keySig) external returns (uint256 agentId) {
         if (!isBound(msg.sender)) revert NotBound(msg.sender);
+        if (bannedAgentsOf[msg.sender] != 0 || bannedAgentsOfQieId[keccak256(bytes(_humans[msg.sender].qieId))] != 0) {
+            revert HumanHasBannedAgent(msg.sender);
+        }
         address key = n.key;
         if (n.token == address(0)) revert BadToken();
         _checkNewKey(key, deadline, registrationDigest(msg.sender, key, deadline), keySig);
@@ -297,7 +315,7 @@ contract AgentRegistry is IAgentRegistry, EIP712 {
 
     // ------------------------------------------------------------------ network (phase B)
 
-    /// @notice Link the agents network (bonds, reports, penalties) once. Deployer only.
+    /// @notice Link the agents network (bonds, reports, penalties) the first time. Deployer only.
     function setNetwork(address network_) external {
         if (msg.sender != deployer) revert OnlyNetwork();
         if (network != address(0)) revert NetworkAlreadySet();
@@ -305,17 +323,58 @@ contract AgentRegistry is IAgentRegistry, EIP712 {
         emit NetworkSet(network_);
     }
 
-    /// @notice The network bans an agent when its arbiter upholds repeated reports.
+    /// @notice Replacing the network (new parameters, a fix) is a two-step handover: the current network's
+    ///         owner (its council) proposes the successor, and anyone completes it `NETWORK_HANDOVER_DELAY`
+    ///         later. Retire the old network's open reports first: from then on only the new one can ban.
+    function proposeNetwork(address next) external {
+        if (network == address(0) || msg.sender != IOwnedNetwork(network).owner()) revert OnlyNetwork();
+        if (next == address(0) || next == network) revert BadKey(next);
+        pendingNetwork = next;
+        pendingNetworkAt = uint64(block.timestamp) + NETWORK_HANDOVER_DELAY;
+        emit NetworkProposed(next, pendingNetworkAt);
+    }
+
+    function cancelNetworkProposal() external {
+        address next = pendingNetwork;
+        if (next == address(0)) revert NoNetworkProposal();
+        if (msg.sender != IOwnedNetwork(network).owner()) revert OnlyNetwork();
+        delete pendingNetwork;
+        delete pendingNetworkAt;
+        emit NetworkProposalCancelled(next);
+    }
+
+    function acceptNetwork() external {
+        address next = pendingNetwork;
+        if (next == address(0)) revert NoNetworkProposal();
+        if (block.timestamp < pendingNetworkAt) revert NetworkProposalNotReady();
+        network = next;
+        delete pendingNetwork;
+        delete pendingNetworkAt;
+        emit NetworkSet(next);
+    }
+
+    /// @notice The network bans an agent when its arbiter upholds repeated reports. The ban also counts
+    ///         against the agent's human and their QIE ID until it is lifted.
     function ban(uint256 agentId) external {
         _onlyNetwork(agentId);
+        if (banned[agentId]) return;
         banned[agentId] = true;
+        address h = _agents[agentId - 1].human;
+        bytes32 q = keccak256(bytes(_humans[h].qieId));
+        _banQieIdHash[agentId] = q;
+        bannedAgentsOf[h]++;
+        bannedAgentsOfQieId[q]++;
         emit AgentBanned(agentId);
     }
 
-    /// @notice The network lifts a ban when its arbiter grants an appeal.
+    /// @notice The network lifts a ban when its arbiter grants an appeal (also for a revoked agent).
     function unban(uint256 agentId) external {
         _onlyNetwork(agentId);
+        if (!banned[agentId]) return;
         banned[agentId] = false;
+        bannedAgentsOf[_agents[agentId - 1].human]--;
+        bannedAgentsOfQieId[_banQieIdHash[agentId]]--;
+        delete _banQieIdHash[agentId];
         emit AgentUnbanned(agentId);
     }
 

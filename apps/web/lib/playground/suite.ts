@@ -599,14 +599,16 @@ const networkGroup: Group = {
       },
     },
     {
-      name: "An uncontested report earns the reporter nothing and slashes nothing",
-      why: "carol reports bob's agent; bob does not contest. After 3 days carol gets only her own bond back: a fake report can't make money. It costs bob's agent some reputation, never a ban.",
+      name: "A report nobody contests still goes to the arbiter; if they let it pass, nobody gains",
+      why: "carol reports bob's agent; bob does not contest. Silence is no escape: for 7 more days the arbiter may still rule (a default judgment). Here they let it pass, so carol gets only her own bond back (a fake report can't make money) and bob's agent loses some reputation, never its bond.",
       run: async (w) => {
         const n = N(w);
         const before = await balance(w, n.carol);
         const id = await report(w, n, "r1");
         await w.c.expectRevert(n.carol, n.net, "AgentNetwork", "finalize", [id], "WindowOpen");
         w.c.warp(3n * 86_400n + 1n, "the 3-day contest window closes");
+        await w.c.expectRevert(n.carol, n.net, "AgentNetwork", "finalize", [id], "WindowOpen");
+        w.c.warp(7n * 86_400n, "the arbiter's 7-day ruling window passes without a ruling");
         await w.c.send(n.carol, n.net, "AgentNetwork", "finalize", [id]);
         w.c.check((await balance(w, n.carol)) === before, "carol: her bond back, no profit");
         w.c.check((await w.c.read<bigint>(n.net, "AgentNetwork", "bondOf", [2n])) === USD(30), "bob's agent bond: still 30");

@@ -1,4 +1,4 @@
-import { getAddress, hashDomain, keccak256, toBytes, type Address, type Hex } from "viem";
+import { getAddress, hashDomain, hashTypedData, keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import {
   ledgerDomain,
@@ -13,6 +13,15 @@ import {
   srcHashOf,
   bodyHashOf,
   payeeIdOf,
+  AGENT_MESSAGE_TYPES,
+  REGISTER_AGENT_TYPES,
+  ROTATE_AGENT_KEY_TYPES,
+  agentNetworkDomain,
+  agentRegistryDomain,
+  messageBodyHash,
+  signAgentKeyRotation,
+  signAgentMessage,
+  signAgentRegistration,
   type MemoryStruct,
 } from "../src/index.js";
 
@@ -62,6 +71,19 @@ export async function buildVectors() {
   const suspendPayee = { payeeId: payeeIdOf("landlord"), seedId: 3n, nonce: 8n, deadline: 1_795_770_000n };
   const removePayee = { payeeId: payeeIdOf("landlord"), nonce: 3n, deadline: 1_795_770_000n };
   const addPayeeSig = await signer.signTypedData(ledgerTypedData("AddPayee", addPayee, { chainId, tyrellLedger }));
+  const reinstatePayee = { payeeId: payeeIdOf("landlord"), nonce: 4n, deadline: 1_795_770_000n };
+
+  // the agents network: registration and rotation consent (AgentRegistry), and agent-to-agent messages (AgentNetwork)
+  const agentRegistry: Address = getAddress("0x00000000000000000000000000000000000000c3");
+  const agentNetwork: Address = getAddress("0x00000000000000000000000000000000000000d4");
+  const agentKey = privateKeyToAccount(keccak256(toBytes("tyrell-vector-agent-key")));
+  const human: Address = getAddress("0x00000000000000000000000000000000000000e5");
+  const agentDeadline = 1_795_770_000n;
+  const registerAgent = { human, key: agentKey.address, deadline: agentDeadline };
+  const rotateAgentKey = { agentId: 7n, human, key: agentKey.address, deadline: agentDeadline };
+  const agentMessage = { fromAgent: 7n, toAgent: 9n, bodyHash: messageBodyHash("quote: 5 tUSD for the report"), nonce: 42n, deadline: agentDeadline };
+  const regDomain = agentRegistryDomain(chainId, agentRegistry);
+  const netDomain = agentNetworkDomain(chainId, agentNetwork);
 
   const str = (o: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]));
@@ -92,6 +114,25 @@ export async function buildVectors() {
     releaseQuarantine: { ...str(releaseQuarantine), structHash: ledgerStructHash("ReleaseQuarantine", releaseQuarantine) },
     suspendPayee: { ...str(suspendPayee), structHash: ledgerStructHash("SuspendPayee", suspendPayee) },
     removePayee: { ...str(removePayee), structHash: ledgerStructHash("RemovePayee", removePayee) },
+    reinstatePayee: { ...str(reinstatePayee), structHash: ledgerStructHash("ReinstatePayee", reinstatePayee) },
+    agentRegistry,
+    agentNetwork,
+    agentKey: agentKey.address,
+    registerAgent: {
+      ...str(registerAgent),
+      digest: hashTypedData({ domain: regDomain, types: REGISTER_AGENT_TYPES, primaryType: "RegisterAgent", message: registerAgent }),
+      signature: await signAgentRegistration(agentKey, chainId, agentRegistry, human, agentDeadline),
+    },
+    rotateAgentKey: {
+      ...str(rotateAgentKey),
+      digest: hashTypedData({ domain: regDomain, types: ROTATE_AGENT_KEY_TYPES, primaryType: "RotateAgentKey", message: rotateAgentKey }),
+      signature: await signAgentKeyRotation(agentKey, chainId, agentRegistry, rotateAgentKey.agentId, human, agentDeadline),
+    },
+    agentMessage: {
+      ...str(agentMessage),
+      digest: hashTypedData({ domain: netDomain, types: AGENT_MESSAGE_TYPES, primaryType: "AgentMessage", message: agentMessage }),
+      signature: await signAgentMessage(agentKey, chainId, agentNetwork, agentMessage),
+    },
     ledgerDomainSeparator: hashDomain({
       domain: { ...ledgerDomain({ chainId, tyrellLedger }), chainId: BigInt(chainId) },
       types: { EIP712Domain: [

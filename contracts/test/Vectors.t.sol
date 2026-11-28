@@ -8,6 +8,12 @@ import {MemoryAnchor} from "../src/MemoryAnchor.sol";
 import {TyrellLedger} from "../src/TyrellLedger.sol";
 import {ILaneRegistry} from "../src/interfaces/ILaneRegistry.sol";
 import {ITyrellLedger} from "../src/interfaces/ITyrellLedger.sol";
+import {AgentRegistry} from "../src/AgentRegistry.sol";
+import {AgentNetwork} from "../src/AgentNetwork.sol";
+import {TestQieId} from "../src/TestQieId.sol";
+import {IAgentRegistry} from "../src/interfaces/IAgentRegistry.sol";
+import {IQieId} from "../src/interfaces/IQieId.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @notice Checks the contracts against values computed by the TypeScript core package (test/vectors/core.json),
 ///         including anchoring and adding a payee with signatures made in TypeScript.
@@ -144,5 +150,86 @@ contract VectorsTest is Test {
             )
         );
         assertEq(removeHash, vm.parseJsonBytes32(json, ".removePayee.structHash"), "RemovePayee");
+
+        bytes32 reinstateHash = keccak256(
+            abi.encode(
+                ledger.REINSTATE_PAYEE_TYPEHASH(),
+                vm.parseJsonBytes32(json, ".reinstatePayee.payeeId"),
+                vm.parseJsonUint(json, ".reinstatePayee.nonce"),
+                uint64(vm.parseJsonUint(json, ".reinstatePayee.deadline"))
+            )
+        );
+        assertEq(reinstateHash, vm.parseJsonBytes32(json, ".reinstatePayee.structHash"), "ReinstatePayee");
+    }
+
+    /// The agents network's typed data (registration and rotation consent, agent-to-agent messages) as signed by
+    /// the TypeScript core package. The TypeScript registration signature registers an agent for real.
+    function test_agentVectorsAndTypeScriptConsentRegisters() public {
+        address agentKey = vm.parseJsonAddress(json, ".agentKey");
+        address human = vm.parseJsonAddress(json, ".registerAgent.human");
+        uint64 deadline = uint64(vm.parseJsonUint(json, ".registerAgent.deadline"));
+        TestQieId qie = new TestQieId();
+        address regAt = vm.parseJsonAddress(json, ".agentRegistry");
+        deployCodeTo("AgentRegistry.sol:AgentRegistry", abi.encode(IQieId(address(qie))), regAt);
+        AgentRegistry reg = AgentRegistry(regAt);
+
+        bytes32 regDigest = vm.parseJsonBytes32(json, ".registerAgent.digest");
+        assertEq(reg.registrationDigest(human, agentKey, deadline), regDigest, "RegisterAgent digest");
+        bytes memory regSig = vm.parseJsonBytes(json, ".registerAgent.signature");
+        assertEq(ECDSA.recover(regDigest, regSig), agentKey, "RegisterAgent signer");
+
+        bytes32 rotDigest = vm.parseJsonBytes32(json, ".rotateAgentKey.digest");
+        assertEq(
+            reg.rotationDigest(vm.parseJsonUint(json, ".rotateAgentKey.agentId"), human, agentKey, deadline), rotDigest, "RotateAgentKey digest"
+        );
+        assertEq(ECDSA.recover(rotDigest, vm.parseJsonBytes(json, ".rotateAgentKey.signature")), agentKey, "RotateAgentKey signer");
+
+        // the TypeScript consent registers the agent
+        vm.startPrank(human);
+        qie.claim("vector.qie");
+        reg.bindQieId("vector.qie");
+        vm.warp(deadline - 60);
+        uint256 id = reg.registerAgent(
+            IAgentRegistry.NewAgent({
+                key: agentKey,
+                token: makeAddr("token"),
+                label: "vector",
+                metaHash: bytes32(0),
+                permissions: 1,
+                perTxLimit: 1,
+                dailyLimit: 1,
+                anyPayee: false
+            }),
+            deadline,
+            regSig
+        );
+        vm.stopPrank();
+        assertEq(reg.agent(id).key, agentKey);
+
+        address netAt = vm.parseJsonAddress(json, ".agentNetwork");
+        AgentNetwork.Params memory p = AgentNetwork.Params({
+            arbiter: makeAddr("arbiter"),
+            minBond: 1,
+            reportBond: 1,
+            contestWindow: 1,
+            ruleWindow: 1,
+            slashBps: 1,
+            banAfter: 1
+        });
+        deployCodeTo("AgentNetwork.sol:AgentNetwork", abi.encode(reg, IERC20(makeAddr("bond")), owner, p), netAt);
+        AgentNetwork net = AgentNetwork(netAt);
+        bytes32 msgDigest = vm.parseJsonBytes32(json, ".agentMessage.digest");
+        assertEq(
+            net.messageDigest(
+                vm.parseJsonUint(json, ".agentMessage.fromAgent"),
+                vm.parseJsonUint(json, ".agentMessage.toAgent"),
+                vm.parseJsonBytes32(json, ".agentMessage.bodyHash"),
+                vm.parseJsonUint(json, ".agentMessage.nonce"),
+                uint64(vm.parseJsonUint(json, ".agentMessage.deadline"))
+            ),
+            msgDigest,
+            "AgentMessage digest"
+        );
+        assertEq(ECDSA.recover(msgDigest, vm.parseJsonBytes(json, ".agentMessage.signature")), agentKey, "AgentMessage signer");
     }
 }

@@ -16,7 +16,8 @@ import {IQieId} from "../src/interfaces/IQieId.sol";
 ///
 ///      Env: BOND_TOKEN (QUSDC on mainnet: defaults to it there and must equal it), ARBITER (decides contested
 ///      reports and disputed deals), ADMIN (a council multisig that can replace the arbiter; required on
-///      mainnet, defaults to ARBITER elsewhere), and optionally QIE_ID (must be the real store on mainnet),
+///      mainnet, where it must be a contract and differ from ARBITER, so the council can really replace a
+///      compromised arbiter; defaults to ARBITER elsewhere), and optionally QIE_ID (must be the real store on mainnet),
 ///      MIN_BOND, REPORT_BOND (base units), CONTEST_WINDOW and RULE_WINDOW (seconds), SLASH_BPS, BAN_AFTER.
 contract DeployNetwork is Script {
     uint256 internal constant QIE_MAINNET = 1990;
@@ -38,6 +39,7 @@ contract DeployNetwork is Script {
         p.banAfter = uint8(vm.envOr("BAN_AFTER", uint256(3)));
         require(bondToken != address(0) && p.arbiter != address(0) && admin != address(0), "BOND_TOKEN, ARBITER and ADMIN required");
         require(!mainnet || (bondToken == QUSDC_MAINNET && qieId == QIE_ID_MAINNET), "on QIE mainnet: QUSDC bonds and the real QIE ID store only");
+        require(!mainnet || (admin != p.arbiter && admin.code.length > 0), "on QIE mainnet: ADMIN must be a multisig contract, not the arbiter");
 
         uint256 startBlock = block.number;
         vm.startBroadcast();
@@ -46,13 +48,19 @@ contract DeployNetwork is Script {
         network = new AgentNetwork(registry, IERC20(bondToken), admin, p);
         registry.setNetwork(address(network));
         vm.stopBroadcast();
+        _write(registry, network, qieId, admin, p.arbiter, startBlock);
+    }
 
+    function _write(AgentRegistry registry, AgentNetwork network, address qieId, address admin, address arbiter, uint256 startBlock)
+        internal
+        virtual
+    {
         string memory k = "network";
         vm.serializeUint(k, "chainId", block.chainid);
         vm.serializeUint(k, "startBlock", startBlock);
         vm.serializeAddress(k, "qieId", qieId);
         vm.serializeAddress(k, "admin", admin);
-        vm.serializeAddress(k, "arbiter", p.arbiter);
+        vm.serializeAddress(k, "arbiter", arbiter);
         vm.serializeBool(k, "testQieId", block.chainid != QIE_MAINNET && qieId != QIE_ID_MAINNET);
         vm.serializeAddress(k, "agentRegistry", address(registry));
         string memory json = vm.serializeAddress(k, "agentNetwork", address(network));

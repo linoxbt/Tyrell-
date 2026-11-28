@@ -13,22 +13,30 @@ import {IAgentRegistry} from "./interfaces/IAgentRegistry.sol";
 /// @notice Phase B of the agents network: what lets agents of different humans deal with each other.
 ///
 ///         Bonds      every agent that wants to message or deal posts a bond (at least `minBond`). Leaving
-///                    takes two steps: request, then withdraw one `contestWindow` later, never while a report
-///                    is open. The bond can still be slashed while a withdrawal waits.
+///                    takes two steps: request, then withdraw one `contestWindow` later. Reports filed before
+///                    the withdrawal was ready block it until they close (at most `contestWindow + ruleWindow`);
+///                    reports filed after that do not, so nobody can lock a bond forever by chaining reports.
+///                    The bond can be slashed while a withdrawal waits. A banned agent's bond is frozen until
+///                    the ban is lifted.
 ///         Reports    a QIE-ID-bound human reports another human's agent, with evidence and a report bond. A
-///                    reporter has at most `MAX_OPEN_PER_REPORTER` open reports, one per agent, and waits one
-///                    `contestWindow` before reporting the same agent again.
-///         Disputes   the accused human may contest within `contestWindow` by matching the bond. A report
-///                    nobody contests closes as "uncontested": the reporter gets only their own bond back,
-///                    nothing is slashed, and it counts against the agent's reputation but never bans it.
-///                    A contested report goes to the `arbiter`, who must rule within `ruleWindow`; if they do
-///                    not, both bonds are refunded and nothing happens. The arbiter never rules on a report
-///                    they filed or one against their own agent.
-///         Penalties  only the arbiter's ruling slashes (`slashBps` of the bond, to the reporter, with the
-///                    accused's contest bond) or bans (at `banAfter` upheld rulings). A dismissed report sends
-///                    the reporter's bond to the accused. A banned agent's human may appeal; the arbiter can
-///                    lift the ban. The owner (a council) can replace the arbiter.
+///                    reporter has at most `MAX_OPEN_PER_REPORTER` open reports, one per agent, waits one
+///                    `contestWindow` before reporting the same agent again, and may not report at all after
+///                    `MAX_FALSE_REPORTS` reports the arbiter dismissed.
+///         Disputes   the accused human may contest within `contestWindow` by matching the bond; the `arbiter`
+///                    then rules within `ruleWindow` (if they do not, both bonds are refunded). A report nobody
+///                    contests is not a free pass: after the contest window the arbiter may still rule on it
+///                    (a default judgment) within `ruleWindow`. Only if they do not does it close as
+///                    "uncontested": the reporter gets their bond back and it costs the agent reputation, but
+///                    it never slashes or bans. The arbiter never rules on a report they filed or one against
+///                    their own agent.
+///         Penalties  only the arbiter's ruling slashes (`slashBps` of the bond, to the reporter) or bans (at
+///                    `banAfter` upheld rulings). A dismissed report costs the reporter their bond (to the
+///                    accused human) and counts as a false report. A ban also stops the agent's human (and
+///                    their QIE ID) from registering new agents until it is lifted; the human may appeal and
+///                    the arbiter can lift it. The owner (a council) can replace the arbiter.
 ///         Reputation a 0..1000 score from on-chain history: completed deals, rulings, uncontested reports, bond.
+///                    Only deals in `bondToken` of at least `reportBond` count, at most
+///                    `MAX_CREDITS_PER_PAIR` per pair of humans, so reputation can't be farmed with dust deals.
 ///         A2A        agents sign EIP-712 messages to each other. The recipient records a message it acts on
 ///                    (`acceptMessage`), so the same signed message can't be replayed.
 ///         Deals      escrowed payments between agents that count against the paying agent's limits and its
@@ -83,6 +91,8 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
         uint64 filedAt;
         uint64 contestedAt;
         ReportStatus status;
+        bool late; // filed once the agent's pending withdrawal was ready: does not block that withdrawal
+        uint32 epoch; // the agent's withdrawal epoch when filed
         uint256 slashed;
     }
 
@@ -106,6 +116,7 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
         uint32 reportsUpheld;
         uint32 reportsDismissed;
         uint32 reportsUncontested;
+        uint32 dealsCredited; // completed deals that count for reputation (see the contract notes)
         uint128 volume;
     }
 
@@ -119,6 +130,8 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
     uint32 private constant PERM_MESSAGE = 4;
     uint32 private constant PERM_DEAL = 8;
     uint256 public constant MAX_OPEN_PER_REPORTER = 5;
+    uint256 public constant MAX_FALSE_REPORTS = 3;
+    uint256 public constant MAX_CREDITS_PER_PAIR = 3;
 
     IAgentRegistry public immutable registry;
     IERC20 public immutable bondToken;
@@ -139,6 +152,11 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
     mapping(address reporter => mapping(uint256 agentId => uint64)) public lastReportClosed;
     mapping(address reporter => mapping(uint256 agentId => bool)) public hasOpenReport;
     mapping(uint256 fromAgent => mapping(uint256 nonce => bool)) public messageUsed;
+    /// @dev Open reports filed after the pending withdrawal was ready (they don't block it), per epoch.
+    mapping(uint256 agentId => uint256) public lateOpenReports;
+    mapping(uint256 agentId => uint32) public withdrawalEpoch;
+    /// @dev Completed deals credited to reputation per unordered pair of humans.
+    mapping(bytes32 pair => uint256) public pairCredits;
     Report[] private _reports; // id = index + 1
     Deal[] private _deals; // id = index + 1
 
@@ -189,6 +207,8 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
     error NoWithdrawal();
     error WithdrawalNotReady();
     error NotBanned();
+    error Banned(uint256 agentId);
+    error TooManyFalseReports();
     error MessageRejected(bytes32 code);
     error NoRenounce();
 
@@ -243,11 +263,13 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
     ///         The pending amount no longer counts towards `isBonded` or reputation, but can still be slashed.
     function requestWithdrawal(uint256 agentId, uint256 amount) external {
         if (registry.humanOf(agentId) != msg.sender) revert NotHumanOf(agentId);
+        if (registry.banned(agentId)) revert Banned(agentId);
         uint256 b = bondOf[agentId];
         if (amount == 0 || amount > b) revert BadAmount();
         uint256 left = b - amount;
         if (left != 0 && left < minBond) revert BelowMinBond(agentId);
         uint64 readyAt = uint64(block.timestamp) + contestWindow;
+        _newEpoch(agentId);
         pendingWithdrawal[agentId] = Withdrawal({amount: amount, readyAt: readyAt});
         emit WithdrawalRequested(agentId, amount, readyAt);
     }
@@ -255,23 +277,33 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
     function cancelWithdrawal(uint256 agentId) external {
         if (registry.humanOf(agentId) != msg.sender) revert NotHumanOf(agentId);
         if (pendingWithdrawal[agentId].amount == 0) revert NoWithdrawal();
+        _newEpoch(agentId);
         delete pendingWithdrawal[agentId];
         emit WithdrawalCancelled(agentId);
     }
 
-    /// @notice Step 2: take the requested amount (less anything slashed meanwhile). Never with open reports.
+    /// @notice Step 2: take the requested amount (less anything slashed meanwhile). Not while a report filed
+    ///         before the withdrawal was ready is open, and not while the agent is banned.
     function withdrawBond(uint256 agentId) external nonReentrant {
         if (registry.humanOf(agentId) != msg.sender) revert NotHumanOf(agentId);
+        if (registry.banned(agentId)) revert Banned(agentId);
         Withdrawal memory w = pendingWithdrawal[agentId];
         if (w.amount == 0) revert NoWithdrawal();
         if (block.timestamp < w.readyAt) revert WithdrawalNotReady();
-        if (openReports[agentId] != 0) revert OpenReports(agentId);
+        if (openReports[agentId] != lateOpenReports[agentId]) revert OpenReports(agentId);
         uint256 b = bondOf[agentId];
         uint256 amount = w.amount < b ? w.amount : b;
+        _newEpoch(agentId);
         delete pendingWithdrawal[agentId];
         bondOf[agentId] = b - amount;
         bondToken.safeTransfer(msg.sender, amount);
         emit BondWithdrawn(agentId, msg.sender, amount, b - amount);
+    }
+
+    /// @dev A new pending withdrawal (or none): reports that were "late" for the old one block from now on.
+    function _newEpoch(uint256 agentId) private {
+        withdrawalEpoch[agentId]++;
+        delete lateOpenReports[agentId];
     }
 
     /// @notice The bond that counts: everything posted, less any withdrawal waiting to leave.
@@ -299,11 +331,15 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
         address accused = registry.humanOf(agentId);
         if (accused == msg.sender) revert SelfReport();
         if (evidenceHash == bytes32(0)) revert BadParams();
+        if (falseReports[msg.sender] >= MAX_FALSE_REPORTS) revert TooManyFalseReports();
         if (hasOpenReport[msg.sender][agentId]) revert AlreadyReported();
         if (openReportsBy[msg.sender] >= MAX_OPEN_PER_REPORTER) revert TooManyOpenReports();
         uint64 last = lastReportClosed[msg.sender][agentId];
         if (last != 0 && block.timestamp < last + contestWindow) revert ReportCooldown();
         bondToken.safeTransferFrom(msg.sender, address(this), reportBond);
+        Withdrawal memory w = pendingWithdrawal[agentId];
+        bool late = w.amount != 0 && block.timestamp >= w.readyAt;
+        if (late) lateOpenReports[agentId]++;
         _reports.push(
             Report({
                 agentId: agentId,
@@ -315,6 +351,8 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
                 filedAt: uint64(block.timestamp),
                 contestedAt: 0,
                 status: ReportStatus.Open,
+                late: late,
+                epoch: withdrawalEpoch[agentId],
                 slashed: 0
             })
         );
@@ -337,12 +375,13 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
         emit ReportContested(reportId, msg.sender);
     }
 
-    /// @notice After the window, close a report nobody contested. Anyone can call this. The reporter gets
-    ///         their own bond back and nothing more; the agent's record counts one uncontested report.
+    /// @notice Close a report nobody contested and the arbiter did not judge: after the contest window and
+    ///         the arbiter's ruling window. Anyone can call this. The reporter gets their own bond back and
+    ///         nothing more; the agent's record counts one uncontested report.
     function finalize(uint256 reportId) external nonReentrant {
         Report storage r = _report(reportId);
         if (r.status != ReportStatus.Open) revert WrongStatus();
-        if (block.timestamp <= r.filedAt + contestWindow) revert WindowOpen();
+        if (block.timestamp <= r.filedAt + contestWindow + ruleWindow) revert WindowOpen();
         r.status = ReportStatus.Uncontested;
         _close(r);
         _records[r.agentId].reportsUncontested++;
@@ -350,13 +389,22 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
         emit ReportUncontested(reportId, r.agentId);
     }
 
-    /// @notice The arbiter decides a contested report within `ruleWindow`. The loser's bond goes to the winner;
-    ///         an upheld report also slashes the agent's bond to the reporter and may ban the agent.
+    /// @notice The arbiter decides a report: a contested one within `ruleWindow` of the contest, or one nobody
+    ///         contested (a default judgment) after the contest window and within `ruleWindow` of it. The
+    ///         loser's bond(s) go to the winner; an upheld report also slashes the agent's bond to the reporter
+    ///         and may ban the agent; a dismissed one counts against the reporter.
     function resolve(uint256 reportId, bool upheld) external nonReentrant {
         Report storage r = _report(reportId);
         if (msg.sender != arbiter) revert OnlyArbiter();
-        if (r.status != ReportStatus.Contested) revert WrongStatus();
-        if (block.timestamp > r.contestedAt + ruleWindow) revert WindowClosed();
+        bool contested = r.status == ReportStatus.Contested;
+        if (contested) {
+            if (block.timestamp > r.contestedAt + ruleWindow) revert WindowClosed();
+        } else {
+            if (r.status != ReportStatus.Open) revert WrongStatus();
+            uint256 closes = r.filedAt + contestWindow;
+            if (block.timestamp <= closes) revert WindowOpen(); // the accused may still contest
+            if (block.timestamp > closes + ruleWindow) revert WindowClosed();
+        }
         if (msg.sender == r.reporter || msg.sender == r.accused || msg.sender == registry.humanOf(r.agentId)) revert ArbiterConflict();
         uint256 agentId = r.agentId;
         _close(r);
@@ -367,15 +415,15 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
             r.slashed = slashed;
             bool ban = ++_records[agentId].reportsUpheld >= banAfter;
             if (ban) registry.ban(agentId);
-            // the reporter: their bond back, the accused's contest bond and the slash
-            bondToken.safeTransfer(r.reporter, 2 * reportBond + slashed);
+            // the reporter: their bond back, the accused's contest bond (if any) and the slash
+            bondToken.safeTransfer(r.reporter, (contested ? 2 * reportBond : reportBond) + slashed);
             emit ReportUpheld(reportId, agentId, slashed, ban);
         } else {
             r.status = ReportStatus.Dismissed;
             _records[agentId].reportsDismissed++;
             falseReports[r.reporter]++;
-            // the accused gets their contest bond back plus the reporter's bond
-            bondToken.safeTransfer(r.accused, 2 * reportBond);
+            // the accused gets the reporter's bond (and their own contest bond back)
+            bondToken.safeTransfer(r.accused, contested ? 2 * reportBond : reportBond);
             emit ReportDismissed(reportId, agentId);
         }
     }
@@ -411,11 +459,11 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
     }
 
     function _banned(uint256 agentId) private view returns (bool) {
-        (bool ok, bytes32 code) = registry.status(agentId);
-        return !ok && code == "AGENT_BANNED";
+        return registry.banned(agentId);
     }
 
     function _close(Report storage r) private {
+        if (r.late && r.epoch == withdrawalEpoch[r.agentId]) lateOpenReports[r.agentId]--;
         openReports[r.agentId]--;
         openReportsBy[r.reporter]--;
         hasOpenReport[r.reporter][r.agentId] = false;
@@ -597,8 +645,18 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
 
     function _complete(uint256 dealId, Deal storage d) private {
         d.status = DealStatus.Completed;
-        _credit(d.fromAgent, d.amount);
-        _credit(d.toAgent, d.amount);
+        // reputation counts real deals only: in the bond token, at least a report bond, a few per pair of humans
+        bool counts;
+        if (d.token == address(bondToken) && d.amount >= reportBond) {
+            (address a, address b) = d.payer < d.payee ? (d.payer, d.payee) : (d.payee, d.payer);
+            bytes32 pair = keccak256(abi.encode(a, b));
+            if (pairCredits[pair] < MAX_CREDITS_PER_PAIR) {
+                pairCredits[pair]++;
+                counts = true;
+            }
+        }
+        _credit(d.fromAgent, d.amount, counts);
+        _credit(d.toAgent, d.amount, counts);
         IERC20(d.token).safeTransfer(d.payee, d.amount);
         emit DealCompleted(dealId);
     }
@@ -613,26 +671,26 @@ contract AgentNetwork is EIP712, ReentrancyGuard, Ownable2Step {
         else emit DealRefunded(dealId);
     }
 
-    function _credit(uint256 agentId, uint256 amount) private {
+    function _credit(uint256 agentId, uint256 amount, bool counts) private {
         Record storage rec = _records[agentId];
         rec.dealsCompleted++;
+        if (counts) rec.dealsCredited++;
         uint256 v = uint256(rec.volume) + amount;
         rec.volume = v > type(uint128).max ? type(uint128).max : uint128(v);
     }
 
     // ------------------------------------------------------------------ reputation
 
-    /// @notice 0..1000. Starts at 500; +10 per completed deal (up to +300); +20 per whole `minBond` of effective
+    /// @notice 0..1000. Starts at 500; +10 per credited deal (up to +300; see the contract notes); +20 per whole `minBond` of effective
     ///         bond (up to +100); -150 per report upheld by the arbiter; -50 per uncontested report; 0 if
     ///         banned, revoked or its human is no longer bound.
     function reputation(uint256 agentId) public view returns (uint256 score) {
         (bool ok,) = registry.status(agentId);
         if (!ok) return 0;
         Record memory r = _records[agentId];
-        uint256 up = 500 + _min(uint256(r.dealsCompleted) * 10, 300) + _min((effectiveBond(agentId) / minBond) * 20, 100);
+        uint256 up = 500 + _min(uint256(r.dealsCredited) * 10, 300) + _min((effectiveBond(agentId) / minBond) * 20, 100);
         uint256 down = uint256(r.reportsUpheld) * 150 + uint256(r.reportsUncontested) * 50;
-        score = up > down ? up - down : 0;
-        if (score > 1000) score = 1000;
+        score = up > down ? up - down : 0; // at most 500 + 300 + 100 = 900
     }
 
     /// @notice Bonds and reputations of many agents in one call. `bonds` is the bond that counts

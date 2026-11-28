@@ -57,7 +57,7 @@ contract Deploy is Script {
         _write(d, owner, acct, token == address(0));
     }
 
-    function _write(Deployment memory d, address owner, bytes32 acct, bool testToken) internal {
+    function _write(Deployment memory d, address owner, bytes32 acct, bool testToken) internal virtual {
         string memory k = "deployment";
         vm.serializeUint(k, "chainId", block.chainid);
         vm.serializeUint(k, "startBlock", d.startBlock);
