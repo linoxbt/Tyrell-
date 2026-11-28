@@ -154,7 +154,7 @@ on-chain record store resolves to that address) as their QIE Wallet. The handove
    Read back afterwards: both registries' `pendingOwner` is the owner's wallet; on the vault the wallet holds
    the admin and pauser roles, the temporary key holds none, and `adminCount` is 1. TyrellLedger has no owner;
    the token is QUSDC. The temporary key is left only as the agents network's arbiter.
-2. **From the owner's QIE Wallet: one page,** [`/owner/mainnet.html`](https://tyrell-mu.vercel.app/owner/mainnet.html)
+2. **From the owner's QIE Wallet: one page,** `/owner/mainnet.html` (removed after use)
    (written by `tyrell owner-page`). It waits for each transaction to be mined before the next:
    1. `LaneRegistry.acceptOwnership()`
    2. `MemoryAnchor.acceptOwnership()`
@@ -168,7 +168,24 @@ on-chain record store resolves to that address) as their QIE Wallet. The handove
    8. `MemoryAnchor.linkAgent(AgentRegistry, 1)`: agent-lane memories need agent #1's memory permission
    9. `AgentRegistry.setSpender(AgentNetwork, true)`
 
-   The page was regenerated after part 1, so it is ready to use.
+   **Done on 2026-11-28 from the owner's QIE Wallet; all nine succeeded:**
+
+   | Transaction | Tx |
+   | --- | --- |
+   | LaneRegistry.acceptOwnership() | [0x0642…b47d](https://mainnet.qie.digital/tx/0x06429bacef794cc7c55f3eb50ecb2c088671f00ea67ba58d240a191a7cebb47d) |
+   | MemoryAnchor.acceptOwnership() | [0xb01e…3563](https://mainnet.qie.digital/tx/0xb01e4b463cfe8d881319e01e0f249f28c0e618e1b1e982ff9c6e4b744cf83563) |
+   | AgentRegistry.bindQieId("grifs92041.qie") | [0x6b9b…00e9](https://mainnet.qie.digital/tx/0x6b9b88f66a6f5fc44ca93c1c74b1a7dd7d123933277d3b0142ae1af7893c00e9) |
+   | AgentRegistry.registerAgent (agent #1, consented by the agent-lane key) | [0xc95f…fc72](https://mainnet.qie.digital/tx/0xc95fcdf793f32be6577b7fa2ed0d0b934f94e04e7ad07d73c8792194248afc72) |
+   | AgentRegistry.setQuota(QUSDC, 5) | [0x43e6…57c0](https://mainnet.qie.digital/tx/0x43e6868f5372583c48cb7a058f463bf48bfe861281355208b20b2dea844357c0) |
+   | AgentRegistry.setSpender(GuardedVault, true) | [0xfe19…591a](https://mainnet.qie.digital/tx/0xfe19f8257c4d2046da707a4207e3e433e3d2508a7a231c921ed81713904e591a) |
+   | GuardedVault.setAgentRegistry(AgentRegistry) | [0x0a54…d2ab](https://mainnet.qie.digital/tx/0x0a5446441ae355e765e0cdd32d331c13681f2bedddbabf08bfd92fd8bb97d2ab) |
+   | MemoryAnchor.linkAgent(AgentRegistry, 1) | [0x482f…f067](https://mainnet.qie.digital/tx/0x482f2f023d81664a3dd91c2474b98078dff7eb525dfbc7b033242251eee0f067) |
+   | AgentRegistry.setSpender(AgentNetwork, true) | [0x212e…5a76](https://mainnet.qie.digital/tx/0x212e2444a069a7c08bf9db6a07acfa43f5c7947718aeffa470e48b3e3d1c5a76) |
+
+   Read back afterwards: the owner's wallet owns LaneRegistry and MemoryAnchor (no pending owner), holds the
+   vault's admin role, `grifs92041.qie` is bound, agent #1 belongs to the owner and is active (pay and memory,
+   5 QUSDC per payment and per day), and the vault and MemoryAnchor both point at the AgentRegistry.
+   `tyrell agents list` reads it. The one-off page was then removed from the site (its consent is used).
 
 **Rehearsed on a fork of mainnet** (anvil `--fork-url`, the two accounts impersonated, nothing broadcast):
 all six handover transactions and all nine page transactions succeeded in order; afterwards the owner's
@@ -184,7 +201,6 @@ file's `owner` set to the wallet and `agentId` 1. After the real handover, set t
   [`0x79574768ad1F4293823c7e3eef8e8f287A9cF708`](https://mainnet.qie.digital/address/0x79574768ad1F4293823c7e3eef8e8f287A9cF708)
   (5 QUSDC covers one rent payment; the vault's daily cap is 5), then `tyrell steward "pay this month's rent"`.
   The payment goes to the landlord, which is the owner's own wallet.
-- **The owner's page** above (part 2): nine transactions from the owner's QIE Wallet.
 - **The arbiter**: the owner (council) should `setArbiter` to a trusted party.
 
 ## Deviations from MAINNET.md
