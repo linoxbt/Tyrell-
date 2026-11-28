@@ -408,7 +408,7 @@ export function Footer({ view }: { view?: ViewDocument }) {
           ))}
         </div>
         <div className="mt-14 flex flex-wrap justify-between gap-2 border-t border-white/10 py-6 text-xs text-fog md:mt-20">
-          <span>Built for QIE Mainnet Hackathon 3.0 · Apache 2.0</span>
+          <span>Built for QIE Mainnet Hackathon 3.0 · MIT</span>
           <span className="mono">{view ? `digest ${short(view.digest, 6)} · block ${view.head}` : ""}</span>
         </div>
       </div>

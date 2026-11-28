@@ -10,7 +10,7 @@ Built for QIE Mainnet Hackathon 3.0, track AI + Autonomous Agents.
 
 Live demo: **https://tyrell-mu.vercel.app**
 
-- [Playground](https://tyrell-mu.vercel.app/playground): the real contracts, compiled and running in an EVM in your browser. 34 live checks across memory, the vault, Phase A and Phase B, no login and no wallet. It also shows the recorded results of the full repository test suites.
+- [Playground](https://tyrell-mu.vercel.app/playground): the real contracts, compiled and running in an EVM in your browser. 38 live checks across memory, the vault, Phase A and Phase B, no login and no wallet. It also shows the recorded results of the full repository test suites.
 - [Docs](https://tyrell-mu.vercel.app/docs): guides, concepts, the agents network, contract and CLI reference, and the security model ([llms.txt](https://tyrell-mu.vercel.app/llms.txt) for language models).
 - [Console](https://tyrell-mu.vercel.app/console): a recorded end-to-end run (read-only snapshot); connect a wallet with Reown AppKit to see your role and manage lane keys.
 
@@ -110,13 +110,14 @@ Details: [docs/agents](https://tyrell-mu.vercel.app/docs/agents/overview).
 | Check | Result |
 | --- | --- |
 | Phase 0 network probe | [PROBE.md](PROBE.md): 11 pass, 4 partial, 1 fallback; P-9 (wallet) and P-10 (Pinata) run by the owner |
-| Contracts | 118 Foundry tests: unit, fuzz (1,000 runs), invariants, and TypeScript-signed vectors; [GAS.md](contracts/GAS.md) |
-| TypeScript | 197 tests, including real-browser wallet tests in both wallet modes; verifier, policy engine and agent helpers at 100% statement and branch coverage (enforced) |
-| Playground | 34 of 34 live checks in the browser on every visit |
+| Contracts | 147 Foundry tests: unit, fuzz (1,000 runs), invariants, and TypeScript-signed vectors; [GAS.md](contracts/GAS.md) |
+| TypeScript | 292 tests, including real-browser wallet tests in both wallet modes; verifier, policy engine and agent helpers at 100% statement and branch coverage (enforced) |
+| Playground | 38 of 38 live checks in the browser on every visit |
 | M1 acceptance run | Passes on a local chain, in-process and across real processes |
-| Rebuild | Fresh rebuild digest matches live in every end-to-end test; 500 memories rebuild in about 1.5 s locally |
+| Rebuild | Fresh rebuild digest matches live in every end-to-end test; 500 memories rebuild in under 3 s locally (2.6 s measured) |
 | Attack set | 10 of 10 (below) |
-| Mainnet | Owner run: [docs/MAINNET.md](docs/MAINNET.md). Contract addresses and transactions go here once deployed (`pnpm tyrell evidence`) |
+| QIE testnet | Deployed and run on chain 1983 on 2026-11-28: M1 payment, incident with the AI judge, quarantine and blast radius, signer-leak drill reverted on-chain, a lane-key rotation, fresh rebuild digest match, attack set 10 of 10. Addresses and every transaction: [docs/TESTNET.md](docs/TESTNET.md). Source verification on the explorer is still pending (its indexer had not reached those blocks) |
+| Mainnet | Not deployed yet: it needs the owner's funded QIE Wallet. Owner run: [docs/MAINNET.md](docs/MAINNET.md); addresses and transactions go here once deployed (`pnpm tyrell evidence`) |
 
 ### Attack set (T-20)
 
@@ -164,7 +165,7 @@ pnpm tyrell signer start &                            # vault signer key only
 pnpm tyrell ingest start &                            # wallet key only
 # optional AI sentinel: SENTINEL_LLM_BASE_URL / _API_KEY / _MODEL (falls back to LLM_*; SENTINEL_AI=off disables)
 pnpm tyrell payee add --label landlord --qie-id landlord.qie --cap 5 --daily 5
-pnpm tyrell say "pay rent to landlord, 5 QUSDC, on the 1st"
+pnpm tyrell say "pay rent to landlord (0x…), 5 QUSDC, on the 1st"   # Steward pays only an address you gave
 export LLM_BASE_URL=... LLM_API_KEY=... LLM_MODEL=...   # any OpenAI-compatible endpoint
 pnpm tyrell steward "pay this month's rent"           # agent key only; proposes, never signs
 pnpm tyrell incidents
@@ -196,8 +197,10 @@ dashboard.reown.com, with the site's domain on its allowlist; see `apps/web/.env
 web app falls back to browser wallets only. Either way, signing in is an EIP-4361 message (no transaction),
 and the console's Account tab lets the owner wallet revoke a lane key.
 
-The hosted demo is the Vercel project `tyrell`, deployed from `apps/web` with `vercel deploy --prod`. To
-refresh it, write a new snapshot from a real run and deploy again. The hosted site never gets
+The hosted demo is the Vercel project `tyrell`, deployed from `apps/web` with `vercel deploy --prod`. Its
+recording is the QIE testnet run in [docs/TESTNET.md](docs/TESTNET.md), so the console's Account tab reads
+that deployment's lane keys from QIE's public RPC. To refresh it, write a new snapshot from a real run
+(`tyrell snapshot --include-bodies`, demo data only) and deploy again. The hosted site never gets
 `TYRELL_API_URL`: control and the signer hold lane keys and stay on the operator's machine. Social-card
 URLs use `TYRELL_SITE_URL`, or the Vercel production domain when that is unset.
 
@@ -221,4 +224,4 @@ vault, and everything around them.
 
 ## License
 
-Apache 2.0 (see [LICENSE](LICENSE)).
+MIT (see [LICENSE](LICENSE)).

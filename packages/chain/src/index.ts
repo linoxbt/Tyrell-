@@ -1,4 +1,4 @@
-import { defineChain, type Chain } from "viem";
+import { MethodNotFoundRpcError, defineChain, http, type Chain, type HttpTransportConfig, type Transport } from "viem";
 
 // RPC lists as found by probe P-1 (see PROBE.md). "Full" endpoints are real nodes: they answer
 // eth_feeHistory, eth_estimateGas and eth_call. The explorer's /api/eth-rpc is Blockscout's partial
@@ -72,3 +72,23 @@ export const QIE_WALLET_RDNS = "me.qiewallet" as const;
 
 export * from "./abi.js";
 export * from "./readers.js";
+
+/**
+ * A transport for wallet clients that never uses `eth_fillTransaction`. viem (2.58+) prepares a
+ * transaction with that one call when the node offers it, and QIE's nodes answer it with the intrinsic
+ * gas only (21,000 plus calldata), so every contract call runs out of gas and reverts. Reporting the
+ * method as unsupported makes viem fall back to eth_estimateGas, which QIE answers correctly.
+ */
+export function withoutFillTransaction<T extends Transport>(transport: T): T {
+  return ((opts: Parameters<T>[0]) => {
+    const t = transport(opts);
+    const request = (async (args: { method: string; params?: unknown }, o?: unknown) => {
+      if (args.method === "eth_fillTransaction") throw new MethodNotFoundRpcError(new Error("eth_fillTransaction is not available"), { method: "eth_fillTransaction" });
+      return (t.request as (a: unknown, o?: unknown) => Promise<unknown>)(args, o);
+    }) as typeof t.request;
+    return { ...t, request };
+  }) as T;
+}
+
+/** http() for clients that send transactions on QIE (see withoutFillTransaction). */
+export const sendHttp = (url: string, config?: HttpTransportConfig) => withoutFillTransaction(http(url, config));

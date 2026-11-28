@@ -1,4 +1,4 @@
-import { keccak256, parseEventLogs, toBytes, createWalletClient, http, type Address, type Hex, type PublicClient } from "viem";
+import { keccak256, parseEventLogs, toBytes, createWalletClient, type Address, type Hex, type PublicClient } from "viem";
 import type { LocalAccount } from "viem/accounts";
 import {
   addressSeedValue,
@@ -12,7 +12,7 @@ import {
   type Id16,
   type Seed,
 } from "@tyrell/core";
-import { tyrellLedgerAbi } from "@tyrell/chain";
+import { sendHttp, tyrellLedgerAbi } from "@tyrell/chain";
 import { sealBlob, type BlobStore, type DataKey } from "@tyrell/storage";
 import { chainFor, type Control } from "./control.js";
 
@@ -104,7 +104,7 @@ export class Quarantine {
     const c = this.o.clients[0]!;
     const typed = ledgerTypedData(functionName === "seedQuarantine" ? "SeedQuarantine" : "SuspendPayee", message as never, { chainId: d.chainId, tyrellLedger: d.tyrellLedger });
     const sig = await this.o.controlKey.signTypedData(typed as unknown as Parameters<LocalAccount["signTypedData"]>[0]);
-    const wallet = createWalletClient({ account: this.o.submitter, chain: chainFor(d.chainId, this.o.rpc), transport: http(this.o.rpc) });
+    const wallet = createWalletClient({ account: this.o.submitter, chain: chainFor(d.chainId, this.o.rpc), transport: sendHttp(this.o.rpc) });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const hash = await wallet.writeContract({ address: d.tyrellLedger, abi: tyrellLedgerAbi, functionName, args: args(sig) as any, chain: wallet.chain, account: this.o.submitter });
     const receipt = await c.waitForTransactionReceipt({ hash });

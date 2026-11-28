@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer as createHttpServer, type Server } from "node:http";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { getAddress, zeroAddress, type Address } from "viem";
@@ -13,13 +14,16 @@ import { ensureBuild, webEnv } from "./nextBuild";
  * Wallet login and owner actions in a real browser, in both wallet modes:
  *  - "reown": Reown AppKit, the site's wallet connection (browser wallets need no relay, so no project id);
  *  - "injected": NEXT_PUBLIC_WALLET_MODE=injected, the plain browser-wallet picker.
- * A fresh anvil chain gets the same contract addresses as the demo snapshot, and a test wallet
- * announced over EIP-6963 as QIE Wallet forwards every request to anvil's unlocked owner account.
+ * A fresh anvil chain gets the same contract addresses as the local-chain recording in
+ * test/fixtures/snapshot-local.json, which the console reads through its live mode (TYRELL_API_URL, a
+ * stand-in for control's view API), and a test wallet announced over EIP-6963 as QIE Wallet forwards
+ * every request to anvil's unlocked owner account. (The site's own recording, public/snapshot.json,
+ * comes from QIE testnet.)
  */
 
 const WEB = join(__dirname, "..");
 const NEXT = join(WEB, "node_modules/.bin/next");
-const SNAPSHOT = join(WEB, "public/snapshot.json");
+const SNAPSHOT = join(WEB, "test/fixtures/snapshot-local.json");
 const MODES = {
   injected: { distDir: ".next-injected", env: { NEXT_PUBLIC_WALLET_MODE: "injected" } as Record<string, string> },
   reown: { distDir: ".next", env: { NEXT_PUBLIC_WALLET_MODE: "reown" } as Record<string, string> },
@@ -28,6 +32,8 @@ type Mode = keyof typeof MODES;
 
 const servers: ChildProcess[] = [];
 const urls: Partial<Record<Mode, string>> = {};
+let viewApi: Server | undefined;
+let viewUrl = "";
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -43,7 +49,7 @@ async function serve(mode: Mode): Promise<string> {
   const env = webEnv(distDir, extra);
   await ensureBuild(distDir, env);
   const port = await freePort();
-  servers.push(spawn(NEXT, ["start", "-p", String(port), "-H", "127.0.0.1"], { cwd: WEB, env, stdio: "ignore" }));
+  servers.push(spawn(NEXT, ["start", "-p", String(port), "-H", "127.0.0.1"], { cwd: WEB, env: { ...env, TYRELL_API_URL: viewUrl }, stdio: "ignore" }));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 200; i++) {
     try {
@@ -57,11 +63,19 @@ async function serve(mode: Mode): Promise<string> {
 }
 
 beforeAll(async () => {
+  // control's read-only view API, played by a local server that returns the local-chain recording
+  const doc = readFileSync(SNAPSHOT, "utf8");
+  viewApi = createHttpServer((req, res) => (req.url === "/api/view" ? res.writeHead(200, { "content-type": "application/json" }).end(doc) : res.writeHead(404).end()));
+  await new Promise<void>((r) => viewApi!.listen(0, "127.0.0.1", () => r()));
+  viewUrl = `http://127.0.0.1:${(viewApi.address() as { port: number }).port}`;
   urls.injected = await serve("injected");
   urls.reown = await serve("reown");
 }, 600_000);
 
-afterAll(() => servers.forEach((s) => s.kill("SIGTERM")));
+afterAll(() => {
+  servers.forEach((s) => s.kill("SIGTERM"));
+  viewApi?.close();
+});
 
 /** Injected before any page script: an EIP-1193 wallet that relays to anvil through the test process. */
 const WALLET = `(() => {
@@ -116,6 +130,21 @@ describe.each(Object.keys(MODES) as Mode[])("wallet login and owner actions (%s)
     lab = await startChainlab();
   }, 120_000);
   afterAll(() => lab?.stop());
+
+  it("before a wallet connects, the Account tab on a local-chain recording explains itself and never offers that chain", async () => {
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      await page.goto(`${urls[mode]!}/console`);
+      await page.getByRole("button", { name: "Account" }).click();
+      await page.getByText(/recorded on a local test chain/).waitFor();
+      expect(await page.getByText(/Switch wallet to/).count()).toBe(0);
+      expect(await page.getByText("Connect a wallet to see the keys.").count()).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  });
 
   it("connects QIE Wallet, signs in, reads the owner role and revokes a lane key on-chain", async () => {
     const snap = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as { contracts: { memoryAnchor: string } };

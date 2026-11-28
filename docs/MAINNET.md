@@ -98,7 +98,7 @@ pnpm tyrell control start &
 pnpm tyrell signer start &
 pnpm tyrell ingest start &
 pnpm tyrell payee add --label landlord --qie-id <landlord>.qie --cap 5 --daily 5
-pnpm tyrell say "pay rent to landlord, 5 QUSDC, on the 1st"
+pnpm tyrell say "pay rent to landlord (<landlord address>), 5 QUSDC, on the 1st"   # Steward pays only an address you gave
 pnpm tyrell status                   # vault balance, incidents, and a warning if the submitter is low on gas
 ```
 

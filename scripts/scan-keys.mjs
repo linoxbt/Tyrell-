@@ -38,9 +38,13 @@ const args =
 const diff = execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 30 });
 let where = "", file = "";
 const hits = [];
-for (const line of diff.split("\n")) {
-  if (line.startsWith("commit ")) where = line.slice(7, 19);
-  else if (line.startsWith("+++ ")) file = line.slice(6);
+// A transaction or block hash in an explorer link (…/tx/0x<64 hex>, …/block/0x<64 hex>) is public by
+// construction, so it is removed before the rules run; a key anywhere else on the line is still caught.
+const PUBLIC_LINKS = /\/(?:tx|block)\/0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/g;
+for (const raw of diff.split("\n")) {
+  const line = raw.replace(PUBLIC_LINKS, "/tx/<hash>");
+  if (raw.startsWith("commit ")) where = raw.slice(7, 19);
+  else if (raw.startsWith("+++ ")) file = raw.slice(6);
   else if (line.startsWith("+") && !line.includes(ALLOW) && !pathAllowed(file)) {
     for (const r of RULES) if (r.re.test(line)) hits.push(`${where ? where + " " : ""}${file}: ${r.name}`);
   }

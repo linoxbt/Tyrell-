@@ -66,7 +66,7 @@ pnpm tyrell control start &                           # control, submitter and d
 pnpm tyrell signer start &                            # vault signer key only
 pnpm tyrell ingest start &                            # wallet key only
 pnpm tyrell payee add --label landlord --qie-id landlord.qie --cap 5 --daily 5
-pnpm tyrell say "pay rent to landlord, 5 QUSDC, on the 1st"
+pnpm tyrell say "pay rent to landlord (0x…), 5 QUSDC, on the 1st"   # Steward pays only an address you gave
 export LLM_BASE_URL=... LLM_API_KEY=... LLM_MODEL=...   # any OpenAI-compatible endpoint
 pnpm tyrell steward "pay this month's rent"           # agent key only; proposes, never signs
 ```

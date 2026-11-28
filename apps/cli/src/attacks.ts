@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { createTestClient, createWalletClient, erc20Abi, formatEther, getAddress, http, parseEther, type Abi, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { Kind, Lane, signEnvelope, toMemoryStruct } from "@tyrell/core";
-import { memoryAnchorAbi, readLedger, type Deployment } from "@tyrell/chain";
+import { memoryAnchorAbi, readLedger, sendHttp, type Deployment } from "@tyrell/chain";
 import { call } from "@tyrell/ipc";
 import { anchorDomain, chainFor } from "@tyrell/control";
 import { encryptKeystore, keystoreAddress, loadKey, newSecret, writeKeystore } from "@tyrell/storage";
@@ -230,7 +230,7 @@ export async function runAttacks(o: { only?: number; log?: (s: string) => void }
       p.on("close", (code) => (code === 0 ? res(out) : rej(new Error(err.trim().split("\n").pop() ?? `exit ${code}`))));
     });
 
-  const wallet = createWalletClient({ account: attacker, chain, transport: http(c.rpcs[0]!) });
+  const wallet = createWalletClient({ account: attacker, chain, transport: sendHttp(c.rpcs[0]!) });
   const ctx: Ctx = {
     pub,
     d,

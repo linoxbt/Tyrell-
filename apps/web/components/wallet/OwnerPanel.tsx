@@ -244,7 +244,7 @@ function KeyRow({ lane, name, what, keyAddr, canRevoke, registry, onDone }: { la
   const run = async () => {
     if (!w.wallet || !w.account) return;
     try {
-      const wc = createWalletClient({ account: w.account, transport: custom(w.wallet.provider) });
+      const wc = createWalletClient({ account: w.account, transport: custom(noFillTransaction(w.wallet.provider)) });
       let hash: `0x${string}`;
       if (mode === "revoke") {
         setState("Confirm in your wallet…");
@@ -383,4 +383,20 @@ function KeyRow({ lane, name, what, keyAddr, canRevoke, registry, onDone }: { la
       )}
     </li>
   );
+}
+
+/**
+ * The wallet's provider, minus eth_fillTransaction. viem prepares a transaction with that call when it is
+ * offered, and QIE's nodes answer it with the intrinsic gas only (21,000 plus calldata), so a contract call
+ * would run out of gas. Refusing it makes viem (or the wallet) estimate the gas. Same guard as
+ * packages/chain withoutFillTransaction, which the server-side processes use.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function noFillTransaction(provider: { request: (a: any) => Promise<unknown> }) {
+  return {
+    request: (args: { method: string; params?: object | unknown[] }) => {
+      if (args.method === "eth_fillTransaction") return Promise.reject(Object.assign(new Error("eth_fillTransaction is not available"), { code: -32601 }));
+      return provider.request(args);
+    },
+  };
 }

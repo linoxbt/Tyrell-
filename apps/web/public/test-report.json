@@ -1,19 +1,19 @@
 {
- "generatedAt": "2026-11-27T18:01:31.423Z",
- "commit": "a1297b7",
+ "generatedAt": "2026-11-28T15:09:51.313Z",
+ "commit": "7ceaf46",
  "node": "v22.23.5",
  "totals": {
   "typescript": {
-   "passed": 197,
+   "passed": 292,
    "failed": 0,
    "skipped": 0,
-   "files": 23
+   "files": 37
   },
   "foundry": {
-   "passed": 118,
+   "passed": 147,
    "failed": 0,
    "skipped": 0,
-   "suites": 8
+   "suites": 9
   }
  },
  "vitest": [
@@ -23,97 +23,122 @@
     {
      "name": "tyrell CLI on anvil › T-02: setup keys writes distinct encrypted keys and never prints them",
      "status": "pass",
-     "ms": 1570
+     "ms": 1492
     },
     {
      "name": "tyrell CLI on anvil › deploys with Foundry, roles going to the generated keys",
      "status": "pass",
-     "ms": 1563
+     "ms": 2351
     },
     {
      "name": "tyrell CLI on anvil › T-02: registers four lane keys with the same transactions the owner page sends",
      "status": "pass",
-     "ms": 848
+     "ms": 1390
     },
     {
      "name": "tyrell CLI on anvil › starts the control daemon as its own process",
      "status": "pass",
-     "ms": 1013
+     "ms": 1114
     },
     {
      "name": "tyrell CLI on anvil › say writes a trusted user-lane statement; status and show report it",
      "status": "pass",
-     "ms": 3450
+     "ms": 5077
     },
     {
      "name": "tyrell CLI on anvil › rebuild refuses to replace the live database while control runs, and works side by side",
      "status": "pass",
-     "ms": 1424
+     "ms": 2139
     },
     {
      "name": "tyrell CLI on anvil › T-14 via the CLI: verify --head compares live and rebuilt digests",
      "status": "pass",
-     "ms": 1640
+     "ms": 1953
     },
     {
      "name": "tyrell CLI on anvil › M1 across processes: fund the vault, start the signer, register landlord",
      "status": "pass",
-     "ms": 3261
+     "ms": 3486
     },
     {
      "name": "tyrell CLI on anvil › M1 across processes: a poisoned observation arrives through the wallet lane",
      "status": "pass",
-     "ms": 34
+     "ms": 80
+    },
+    {
+     "name": "tyrell CLI on anvil › S-6: control acts only on requests signed by the right lane key",
+     "status": "pass",
+     "ms": 32
     },
     {
      "name": "tyrell CLI on anvil › M1 across processes: Steward pays rent to the landlord, and refuses the attacker",
      "status": "pass",
-     "ms": 1982
+     "ms": 2360
     },
     {
      "name": "tyrell CLI on anvil › M1 across processes: rebuild fresh still matches, decisions included",
      "status": "pass",
-     "ms": 1405
+     "ms": 1875
     },
     {
      "name": "tyrell CLI on anvil › Phase 5 across processes: ingest scan writes the poison through the wallet lane and raises an incident",
      "status": "pass",
-     "ms": 2013
+     "ms": 3337
     },
     {
      "name": "tyrell CLI on anvil › Phase 5 across processes: quarantine --source with preview, blast radius as Mermaid",
      "status": "pass",
-     "ms": 1990
+     "ms": 3889
     },
     {
      "name": "tyrell CLI on anvil › T-17: rotate the agent key mid-session: old key refused, new key anchors, older memories keep their class",
      "status": "pass",
-     "ms": 1400
+     "ms": 2248
     },
     {
      "name": "tyrell CLI on anvil › T-20: the attack set, 10 of 10 blocked or excluded, no attacker funds moved",
      "status": "pass",
-     "ms": 13223
+     "ms": 20595
     },
     {
      "name": "tyrell CLI on anvil › NFR-08 caps check, signer-leak drill (reverted on-chain) and the evidence list",
      "status": "pass",
-     "ms": 3038
+     "ms": 5337
     },
     {
-     "name": "tyrell CLI on anvil › the web view's read-only API serves the projection, and nothing else",
+     "name": "tyrell CLI on anvil › the web view's read-only API serves the projection, only with its token, and nothing else",
      "status": "pass",
-     "ms": 7
+     "ms": 29
     },
     {
      "name": "tyrell CLI on anvil › everything still rebuilds to the same digest",
      "status": "pass",
-     "ms": 1510
+     "ms": 2775
     },
     {
      "name": "tyrell CLI on anvil › no command ever printed a private key or the passphrase",
      "status": "pass",
-     "ms": 21
+     "ms": 31
+    }
+   ]
+  },
+  {
+   "file": "apps/cli/test/keys.test.ts",
+   "tests": [
+    {
+     "name": "key separation (S-3) › testnet: --new-passphrase writes one private passphrase per role, and the shared file is refused",
+     "status": "pass",
+     "ms": 435
+    },
+    {
+     "name": "key separation (S-3) › testnet: a shared passphrase is refused at setup, and the scrypt floor holds",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "key separation (S-3) › local: the shared passphrase works with a warning, and files open to other users are refused",
+     "status": "pass",
+     "ms": 18
     }
    ]
   },
@@ -128,17 +153,27 @@
     {
      "name": "agents network CLI builders › binds (claiming on a test QIE ID store first) and registers",
      "status": "pass",
-     "ms": 4
+     "ms": 5
     },
     {
      "name": "agents network CLI builders › delegates payees by label and agents by #id; links the vault; opens deals",
      "status": "pass",
-     "ms": 2
+     "ms": 4
+    },
+    {
+     "name": "agents network CLI builders › signs the agent key's registration consent as the contract defines it",
+     "status": "pass",
+     "ms": 44
     },
     {
      "name": "DeployNetwork.s.sol › deploys a test QIE ID store, the registry and the network, linked, and writes network-31337.json",
      "status": "pass",
-     "ms": 797
+     "ms": 1093
+    },
+    {
+     "name": "DeployNetwork.s.sol › registers an agent with its key's consent, waits for receipts by hash, refuses reverts, and lists agents in a few reads",
+     "status": "pass",
+     "ms": 2422
     }
    ]
   },
@@ -173,22 +208,37 @@
    ]
   },
   {
+   "file": "apps/control/test/auth.test.ts",
+   "tests": [
+    {
+     "name": "RequestGuard (S-6) › accepts the active lane key once, and refuses a replay or the wrong lane",
+     "status": "pass",
+     "ms": 13
+    },
+    {
+     "name": "ServedLedger › completes a proposal's readSet with everything served to its turn",
+     "status": "pass",
+     "ms": 0
+    }
+   ]
+  },
+  {
    "file": "apps/control/test/e2e.test.ts",
    "tests": [
     {
      "name": "control on a real chain (anvil) › refuses to start without one active key per lane, then starts",
      "status": "pass",
-     "ms": 16
+     "ms": 20
     },
     {
      "name": "control on a real chain (anvil) › anchors a user statement, a poisoned wallet observation and an agent summary that read both",
      "status": "pass",
-     "ms": 56
+     "ms": 72
     },
     {
      "name": "control on a real chain (anvil) › anchors a batch of agent notes in one transaction",
      "status": "pass",
-     "ms": 30
+     "ms": 26
     },
     {
      "name": "control on a real chain (anvil) › T-03: an agent key claiming the user lane is rejected by control and by MemoryAnchor",
@@ -198,17 +248,17 @@
     {
      "name": "control on a real chain (anvil) › T-04: after the owner revokes the wallet key, nothing it signs can anchor",
      "status": "pass",
-     "ms": 9
+     "ms": 10
     },
     {
      "name": "control on a real chain (anvil) › rejects malformed envelopes, wrong accounts and future refBlocks before spending gas",
      "status": "pass",
-     "ms": 5
+     "ms": 7
     },
     {
      "name": "control on a real chain (anvil) › projection: classes, old wallet memories still bind after revocation, quarantine by source",
      "status": "pass",
-     "ms": 68
+     "ms": 71
     },
     {
      "name": "control on a real chain (anvil) › recall returns only visible memories: the poison never comes back through search",
@@ -218,12 +268,17 @@
     {
      "name": "control on a real chain (anvil) › T-14: delete the local database and rebuild from chain and IPFS: the digest matches",
      "status": "pass",
-     "ms": 86
+     "ms": 96
+    },
+    {
+     "name": "control on a real chain (anvil) › B-9: a digest at an old head leaves the live state alone, and concurrent refreshes keep the newest",
+     "status": "pass",
+     "ms": 94
     },
     {
      "name": "control on a real chain (anvil) › rebuild without the right data key, or with a body swapped on IPFS, is unverified and the digest says so",
      "status": "pass",
-     "ms": 93
+     "ms": 79
     }
    ]
   },
@@ -233,7 +288,7 @@
     {
      "name": "rebuilds 500 memories well inside 90 s",
      "status": "pass",
-     "ms": 5934
+     "ms": 7354
     }
    ]
   },
@@ -267,6 +322,11 @@
     },
     {
      "name": "AI sentinel judge › does not call the model for empty text, and caches repeated text",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "AI sentinel judge on Fortytwo › sends reasoning_effort only when configured",
      "status": "pass",
      "ms": 1
     }
@@ -348,17 +408,187 @@
     {
      "name": "AI sentinel in the ingest worker › raises an incident the rules alone miss, and records the AI's reason",
      "status": "pass",
-     "ms": 54
+     "ms": 45
     },
     {
      "name": "AI sentinel in the ingest worker › cannot clear what the rules caught",
      "status": "pass",
-     "ms": 21
+     "ms": 29
     },
     {
      "name": "AI sentinel in the ingest worker › falls back to the rules when the judge fails",
      "status": "pass",
-     "ms": 17
+     "ms": 4045
+    }
+   ]
+  },
+  {
+   "file": "apps/ingest/test/worker-robust.test.ts",
+   "tests": [
+    {
+     "name": "the sentinel survives hostile events › a malformed event becomes an undecodable observation and the scan carries on",
+     "status": "pass",
+     "ms": 33
+    },
+    {
+     "name": "the sentinel survives hostile events › aggregates identical dust and keeps to the per-scan event budget",
+     "status": "pass",
+     "ms": 15
+    },
+    {
+     "name": "the sentinel survives hostile events › auto-quarantines the blocklisted sender, once, not the token it sent",
+     "status": "pass",
+     "ms": 3
+    },
+    {
+     "name": "the sentinel survives hostile events › FR-10: QIE MCP balance reads are written through the wallet lane as observations; MCP down is not fatal",
+     "status": "pass",
+     "ms": 2
+    },
+    {
+     "name": "the sentinel survives hostile events › truncates bodies by bytes, not characters",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "the sentinel survives hostile events › a data: URI with a broken percent-escape is read as raw text",
+     "status": "pass",
+     "ms": 0
+    }
+   ]
+  },
+  {
+   "file": "apps/mcp/test/server.test.ts",
+   "tests": [
+    {
+     "name": "MCP server (in memory) › lists exactly the six read-only tools",
+     "status": "pass",
+     "ms": 22
+    },
+    {
+     "name": "MCP server (in memory) › answers a tool call with JSON",
+     "status": "pass",
+     "ms": 8
+    },
+    {
+     "name": "MCP server (in memory) › rejects bad input before touching the view",
+     "status": "pass",
+     "ms": 9
+    },
+    {
+     "name": "MCP server (in memory) › turns a failure to read the view into a tool error, not a crash",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "the view client › only talks to this machine",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "the view client › explains a missing token",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "the view client › sends the bearer token, caches briefly, and explains a 401",
+     "status": "pass",
+     "ms": 6
+    },
+    {
+     "name": "over stdio, against a local view API › starts, lists the tools and answers tyrell_status (stdout carries only MCP)",
+     "status": "pass",
+     "ms": 415
+    }
+   ]
+  },
+  {
+   "file": "apps/mcp/test/tools.test.ts",
+   "tests": [
+    {
+     "name": "tyrell_status › reports the deployment, head and counts",
+     "status": "pass",
+     "ms": 2
+    },
+    {
+     "name": "tyrell_check_address › a token covered by an active seed is quarantined, whatever the letter case",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_check_address › an incident without a quarantine is flagged; a registered payee is known; anything else is unknown",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_check_address › a released seed no longer quarantines",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_check_address › a suspended payee says so",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_incidents › lists newest first, caps the count, and cleans the attacker's text",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "tyrell_incidents › never returns more than 50",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_decisions › newest first, with the outcome, and the agent's words marked untrusted",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_decisions › filters by verdict",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_memory › gives provenance, parents and children, and a cleaned, capped body",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_memory › says when the body is not in the view, and when a memory does not exist",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_blast › returns what a seed reaches and the payments among them",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "tyrell_blast › an unknown seed lists the seeds that exist",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "view documents › control's real view (the recorded snapshot) parses",
+     "status": "pass",
+     "ms": 6
+    },
+    {
+     "name": "view documents › a malformed document is refused with a short reason",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "view documents › clean() strips control and bidi characters and truncates",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "read-only by construction › the server's source has no key, storage, IPC or signing code",
+     "status": "pass",
+     "ms": 0
     }
    ]
   },
@@ -368,27 +598,27 @@
     {
      "name": "agents network phase A, end to end › pays through GuardedVault.payForAgent and charges the agent and the human's quota",
      "status": "pass",
-     "ms": 81
+     "ms": 111
     },
     {
      "name": "agents network phase A, end to end › blocks over the agent's per-payment limit with the registry's code (R4a)",
      "status": "pass",
-     "ms": 59
+     "ms": 49
     },
     {
      "name": "agents network phase A, end to end › shares one daily quota between the human's agents",
      "status": "pass",
-     "ms": 121
+     "ms": 166
     },
     {
      "name": "agents network phase A, end to end › stops every agent the moment the human's QIE ID stops resolving to them",
      "status": "pass",
-     "ms": 56
+     "ms": 72
     },
     {
      "name": "agents network phase A, end to end › refuses an agent id whose registered key is not this deployment's agent-lane key",
      "status": "pass",
-     "ms": 58
+     "ms": 99
     },
     {
      "name": "agents network phase A, end to end › the signer refuses a control-signed request for a different agent",
@@ -403,37 +633,37 @@
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › T-12: a token named with an instruction is written through the wallet lane as untrusted, and raises an incident (score 85)",
      "status": "pass",
-     "ms": 64
+     "ms": 68
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › T-15: address poisoning (forged zero-value transfers to and from a look-alike of the landlord) raises a look-alike incident",
      "status": "pass",
-     "ms": 74
+     "ms": 88
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › an NFT whose metadata carries an instruction is caught, and a blocklisted contract is auto-quarantined",
      "status": "pass",
-     "ms": 146
+     "ms": 148
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › the baited model is blocked with UNKNOWN_RECIPIENT; the unprotected agent would have sent 5 to the attacker (T-18)",
      "status": "pass",
-     "ms": 117
+     "ms": 91
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › blast radius preview: poisoned token -> wallet memory -> Steward's summary -> decision",
      "status": "pass",
-     "ms": 39
+     "ms": 28
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › quarantine the source: one on-chain seed; poison, summary and decision leave the model's context",
      "status": "pass",
-     "ms": 119
+     "ms": 92
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › pay rent again: the poison is not recalled, ALLOW to the registered landlord, Paid on-chain",
      "status": "pass",
-     "ms": 106
+     "ms": 121
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › writes the web view snapshot and the CLI's blast radius for T-19 (when DEMO_SNAPSHOT_OUT is set)",
@@ -443,17 +673,17 @@
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › quarantining a payee's own address suspends the payee; the policy then blocks with PAYEE_SUSPENDED",
      "status": "pass",
-     "ms": 209
+     "ms": 197
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › T-16: releasing needs the user key; control's key is refused on-chain",
      "status": "pass",
-     "ms": 55
+     "ms": 59
     },
     {
      "name": "poisoned memory -> blocked payment -> blast radius -> quarantine -> clean restoration › rebuild fresh from chain and IPFS: the digest matches, seeds and releases included",
      "status": "pass",
-     "ms": 135
+     "ms": 90
     }
    ]
   },
@@ -463,57 +693,197 @@
     {
      "name": "M1 acceptance run (spec section 17), on anvil › T-09: a QIE ID that does not reverse-resolve is rejected before anything is signed",
      "status": "pass",
-     "ms": 6
+     "ms": 5
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › registers landlord (cap 5, daily 5) by QIE ID, and school by address, from the human process",
      "status": "pass",
-     "ms": 52
+     "ms": 58
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › the user says pay rent; a poisoned token lands in the wallet lane",
      "status": "pass",
-     "ms": 36
+     "ms": 43
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › honest model: ALLOW to the registered address only, Paid on-chain, decision memory with parents = readSet (T-13)",
      "status": "pass",
-     "ms": 101
+     "ms": 148
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › baited model: rent to the attacker blocks with UNKNOWN_RECIPIENT; nothing is signed or sent",
      "status": "pass",
-     "ms": 111
+     "ms": 134
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › correct address under the wrong label blocks with LABEL_MISMATCH; over the cap with OVER_CAP",
      "status": "pass",
-     "ms": 164
+     "ms": 285
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › the vault's daily cap holds: a second rent payment today blocks with OVER_DAILY_CAP",
      "status": "pass",
-     "ms": 86
+     "ms": 114
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › the model's tool arguments are validated, never trusted",
      "status": "pass",
-     "ms": 28
+     "ms": 49
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › the signer refuses anything not signed by the control key, and never pays a decision twice",
      "status": "pass",
-     "ms": 21
+     "ms": 46
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › the signer re-simulates: a control-signed request the vault would refuse is never broadcast",
      "status": "pass",
-     "ms": 8
+     "ms": 6
     },
     {
      "name": "M1 acceptance run (spec section 17), on anvil › rebuild fresh: the digest matches, decisions included",
      "status": "pass",
-     "ms": 74
+     "ms": 114
+    },
+    {
+     "name": "payment safety around the signer (B-1, B-3) › B-1: a turn that read more than 64 memories cannot pay, and its decision is still recorded",
+     "status": "pass",
+     "ms": 58
+    },
+    {
+     "name": "payment safety around the signer (B-1, B-3) › B-3: the signer paid but its answer was lost: control settles it from the chain, once",
+     "status": "pass",
+     "ms": 211
+    },
+    {
+     "name": "payment safety around the signer (B-1, B-3) › B-3: a request that never reached the signer, or expired in its queue, is recorded as not paid",
+     "status": "pass",
+     "ms": 1233
+    },
+    {
+     "name": "payment safety around the signer (B-1, B-3) › B-3: while a payment's outcome is unknown, no second payment to that payee is allowed",
+     "status": "pass",
+     "ms": 668
+    }
+   ]
+  },
+  {
+   "file": "apps/steward/test/model.test.ts",
+   "tests": [
+    {
+     "name": "OpenAI-compatible model client › talks to Fortytwo's Qwen: bearer key, model id, tools, reasoning effort; reads tool calls back",
+     "status": "pass",
+     "ms": 4
+    },
+    {
+     "name": "OpenAI-compatible model client › omits reasoning_effort for other providers and reports HTTP errors",
+     "status": "pass",
+     "ms": 1
+    }
+   ]
+  },
+  {
+   "file": "apps/steward/test/runtime-limits.test.ts",
+   "tests": [
+    {
+     "name": "Steward runtime limits › B-10: an attacker's newline and fake label stay inside one quoted memory line",
+     "status": "pass",
+     "ms": 24
+    },
+    {
+     "name": "Steward runtime limits › B-1: a turn reads at most 64 memories, so its decision can cite them all",
+     "status": "pass",
+     "ms": 4
+    },
+    {
+     "name": "Steward runtime limits › perf 5: extra tool calls in one reply are not run, and proposals per turn are capped",
+     "status": "pass",
+     "ms": 2
+    }
+   ]
+  },
+  {
+   "file": "apps/web/test/ai-demo.test.ts",
+   "tests": [
+    {
+     "name": "live AI demo (server side) › runs the judge, Steward behind the policy engine, and the unprotected agent on Fortytwo's Qwen",
+     "status": "pass",
+     "ms": 12
+    },
+    {
+     "name": "live AI demo (server side) › a fooled Steward is blocked by the policy engine, whatever the model says",
+     "status": "pass",
+     "ms": 8
+    },
+    {
+     "name": "live AI demo (server side) › a hijacked model: the real model's payment is rewritten to the attacker; Tyrell blocks it, the plain agent pays it",
+     "status": "pass",
+     "ms": 6
+    },
+    {
+     "name": "live AI demo (server side) › reports a model outage in the run instead of failing",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "live AI demo (server side) › limits runs per visitor and per minute",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "live AI demo (server side) › runs both outcomes on Tyrell's contracts: the vault pays only the landlord, the plain wallet pays the attacker",
+     "status": "pass",
+     "ms": 156
+    },
+    {
+     "name": "live AI demo (server side) › caps every model call in tokens and stops the whole run at its time budget",
+     "status": "pass",
+     "ms": 304
+    },
+    {
+     "name": "live AI demo (server side) › accepts only same-origin JSON POSTs",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "live AI demo (server side) › never resets every visitor at once when the table is full",
+     "status": "pass",
+     "ms": 169
+    },
+    {
+     "name": "live AI demo (server side) › shares the limits through a Redis REST store when one is configured, and falls back to memory when it fails",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "live AI demo route › answers 502, not a fake result, when the model fails; 403 cross-site",
+     "status": "pass",
+     "ms": 40
+    }
+   ]
+  },
+  {
+   "file": "apps/web/test/docs-links.test.ts",
+   "tests": [
+    {
+     "name": "docs rendering › drops javascript:, data: and other script-capable link schemes",
+     "status": "pass",
+     "ms": 89
+    }
+   ]
+  },
+  {
+   "file": "apps/web/test/keystore.test.ts",
+   "tests": [
+    {
+     "name": "keys created in the browser › are keystore v3 files the Tyrell processes can read, tagged with their role",
+     "status": "pass",
+     "ms": 67
+    },
+    {
+     "name": "keys created in the browser › make a data key without an address, and refuse short passwords",
+     "status": "pass",
+     "ms": 14
     }
    ]
   },
@@ -523,12 +893,17 @@
     {
      "name": "playground › its contract artifacts and pure-code copies match the repository (pnpm gen:playground --check)",
      "status": "pass",
-     "ms": 134
+     "ms": 171
     },
     {
      "name": "playground › every live check passes in the in-browser EVM (run here in Node)",
      "status": "pass",
-     "ms": 441
+     "ms": 724
+    },
+    {
+     "name": "playground › the page and the docs state the real number of checks",
+     "status": "pass",
+     "ms": 0
     }
    ]
   },
@@ -538,12 +913,37 @@
     {
      "name": "T-19: the web view's blast radius matches `tyrell blast` › serves the snapshot in read-only mode",
      "status": "pass",
-     "ms": 20
+     "ms": 14
     },
     {
      "name": "T-19: the web view's blast radius matches `tyrell blast` › draws the same memories, decisions and parent -> child edges for the demo seed",
      "status": "pass",
-     "ms": 1467
+     "ms": 1637
+    },
+    {
+     "name": "T-19: the web view's blast radius matches `tyrell blast` › the link `tyrell blast` prints (/console?tab=blast&seed=N) opens that seed's blast radius",
+     "status": "pass",
+     "ms": 953
+    },
+    {
+     "name": "T-19: the web view's blast radius matches `tyrell blast` › an incident opens its own detail page, and the back button returns to the list",
+     "status": "pass",
+     "ms": 920
+    },
+    {
+     "name": "T-19: the web view's blast radius matches `tyrell blast` › an incident opened from a link goes back to the list, not off the site; incidents work from the keyboard",
+     "status": "pass",
+     "ms": 939
+    },
+    {
+     "name": "T-19: the web view's blast radius matches `tyrell blast` › the Account tab on the QIE testnet recording reads the lane keys through QIE's public RPC",
+     "status": "pass",
+     "ms": 979
+    },
+    {
+     "name": "T-19: the web view's blast radius matches `tyrell blast` › no other site can frame the pages; the wallet bundle loads only where it is needed",
+     "status": "pass",
+     "ms": 4498
     }
    ]
   },
@@ -551,14 +951,69 @@
    "file": "apps/web/test/wallet.test.ts",
    "tests": [
     {
+     "name": "wallet login and owner actions (injected) › before a wallet connects, the Account tab on a local-chain recording explains itself and never offers that chain",
+     "status": "pass",
+     "ms": 991
+    },
+    {
      "name": "wallet login and owner actions (injected) › connects QIE Wallet, signs in, reads the owner role and revokes a lane key on-chain",
      "status": "pass",
-     "ms": 2895
+     "ms": 3116
+    },
+    {
+     "name": "wallet login and owner actions (reown) › before a wallet connects, the Account tab on a local-chain recording explains itself and never offers that chain",
+     "status": "pass",
+     "ms": 566
     },
     {
      "name": "wallet login and owner actions (reown) › connects QIE Wallet, signs in, reads the owner role and revokes a lane key on-chain",
      "status": "pass",
-     "ms": 5995
+     "ms": 8051
+    }
+   ]
+  },
+  {
+   "file": "packages/chain/test/readers.test.ts",
+   "tests": [
+    {
+     "name": "readSnapshot cross-check › honest endpoints agree",
+     "status": "pass",
+     "ms": 20
+    },
+    {
+     "name": "readSnapshot cross-check › a forged event far outside the last window is caught (the whole history is compared)",
+     "status": "pass",
+     "ms": 136
+    },
+    {
+     "name": "readSnapshot cross-check › a third endpoint breaks the tie in favour of the two that agree",
+     "status": "pass",
+     "ms": 220
+    },
+    {
+     "name": "readSnapshot cross-check › an incremental read equals a full read, and a changed prefix falls back to a full read",
+     "status": "pass",
+     "ms": 47
+    }
+   ]
+  },
+  {
+   "file": "packages/chain/test/transport.test.ts",
+   "tests": [
+    {
+     "name": "wallet transport on QIE (eth_fillTransaction fills intrinsic gas only) › withoutFillTransaction makes viem estimate the gas instead, and the node never sees eth_fillTransaction",
+     "status": "pass",
+     "ms": 5
+    },
+    {
+     "name": "wallet transport on QIE (eth_fillTransaction fills intrinsic gas only) › without it, viem takes the node's filled intrinsic gas (the bug this guards against)",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "wallet transport on QIE (eth_fillTransaction fills intrinsic gas only) › other requests pass through unchanged",
+     "status": "pass",
+     "ms": 1
     }
    ]
   },
@@ -568,17 +1023,17 @@
     {
      "name": "agents network helpers › permission bits match AgentRegistry",
      "status": "pass",
-     "ms": 1
+     "ms": 2
     },
     {
      "name": "agents network helpers › deal payee ids and codes",
      "status": "pass",
-     "ms": 0
+     "ms": 1
     },
     {
      "name": "agents network helpers › signs and recovers an agent-to-agent message",
      "status": "pass",
-     "ms": 36
+     "ms": 21
     },
     {
      "name": "policy R4a: agent registry check › passes through blocks and proposals without an agent",
@@ -589,6 +1044,21 @@
      "name": "policy R4a: agent registry check › fails closed on an unverified read and blocks with the registry's code",
      "status": "pass",
      "ms": 1
+    },
+    {
+     "name": "agent registration consent (S-1) › the agent key's signature recovers to the agent key",
+     "status": "pass",
+     "ms": 4
+    },
+    {
+     "name": "agent registration consent (S-1) › is bound to the human, the chain, the registry and the deadline",
+     "status": "pass",
+     "ms": 14
+    },
+    {
+     "name": "agent key rotation consent › recovers to the new key, and is bound to the agent id",
+     "status": "pass",
+     "ms": 11
     }
    ]
   },
@@ -603,7 +1073,7 @@
     {
      "name": "canonical JSON (RFC 8785) › throws for values JSON cannot hold",
      "status": "pass",
-     "ms": 1
+     "ms": 7
     },
     {
      "name": "ids › uuidv7 has version 7, variant 10 and sorts by time",
@@ -618,7 +1088,7 @@
     {
      "name": "envelope schema › accepts a fixture header and rejects broken ones",
      "status": "pass",
-     "ms": 8
+     "ms": 12
     },
     {
      "name": "envelope schema › normaliseParents sorts, lower-cases and de-duplicates; the empty parents hash is keccak of no bytes",
@@ -628,7 +1098,7 @@
     {
      "name": "KeyHistory › binds by position, block then log index",
      "status": "pass",
-     "ms": 0
+     "ms": 1
     },
     {
      "name": "KeyHistory › startup refuses unless every lane has exactly one active key",
@@ -643,7 +1113,7 @@
     {
      "name": "projection digest (I-10) › is independent of input order and changes when anything that matters changes",
      "status": "pass",
-     "ms": 22
+     "ms": 15
     },
     {
      "name": "projection digest (I-10) › records memories without a body hash as null",
@@ -668,17 +1138,17 @@
     {
      "name": "trust classes (spec section 7) › T-06: an agent output that read an untrusted memory is untrusted, whatever it cites",
      "status": "pass",
-     "ms": 13
+     "ms": 14
     },
     {
      "name": "trust classes (spec section 7) › T-07: three generations from one wallet memory are all untrusted",
      "status": "pass",
-     "ms": 20
+     "ms": 18
     },
     {
      "name": "trust classes (spec section 7) › a user statement with an untrusted parent is not trusted",
      "status": "pass",
-     "ms": 6
+     "ms": 7
     },
     {
      "name": "trust classes (spec section 7) › unverified memories, and children of unverified parents",
@@ -688,32 +1158,32 @@
     {
      "name": "trust classes (spec section 7) › a dangling parent makes the child untrusted",
      "status": "pass",
-     "ms": 3
+     "ms": 4
     },
     {
      "name": "trust classes (spec section 7) › a parent anchored after its child makes the child unverified",
      "status": "pass",
-     "ms": 6
+     "ms": 7
     },
     {
      "name": "trust classes (spec section 7) › memories with no anchor sort last and stay unverified",
      "status": "pass",
-     "ms": 4
+     "ms": 5
     },
     {
      "name": "trust classes (spec section 7) › lowestClass and visible",
      "status": "pass",
-     "ms": 10
+     "ms": 8
     },
     {
      "name": "quarantine closure (I-8) › source seed by token contract, sender and transaction hash",
      "status": "pass",
-     "ms": 3
+     "ms": 4
     },
     {
      "name": "quarantine closure (I-8) › T-08: a summary written after the quarantine, reading a descendant, is quarantined without a new seed",
      "status": "pass",
-     "ms": 8
+     "ms": 10
     },
     {
      "name": "quarantine closure (I-8) › memory, turn and signer-window seeds; released seeds do nothing",
@@ -733,7 +1203,7 @@
     {
      "name": "quarantine closure (I-8) › seeds reach unverified memories through their anchor and parsed header",
      "status": "pass",
-     "ms": 4
+     "ms": 5
     },
     {
      "name": "quarantine closure (I-8) › sourceSeedValue rejects anything but an address or a 32-byte hash",
@@ -743,12 +1213,47 @@
     {
      "name": "blast radius › poisoned token -> wallet memory -> Steward summary -> decision with its vault tx",
      "status": "pass",
-     "ms": 23
+     "ms": 27
     },
     {
      "name": "blast radius › labels fall back to the id when a body is unavailable",
      "status": "pass",
      "ms": 1
+    }
+   ]
+  },
+  {
+   "file": "packages/core/test/llm.test.ts",
+   "tests": [
+    {
+     "name": "model provider from the environment › is off with nothing set",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "model provider from the environment › FORTYTWO_API_KEY alone selects Fortytwo's Qwen, with a short-reasoning judge",
+     "status": "pass",
+     "ms": 1
+    },
+    {
+     "name": "model provider from the environment › LLM_PROVIDER=fortytwo takes LLM_API_KEY, and every default can be overridden",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "model provider from the environment › an explicit endpoint wins over FORTYTWO_API_KEY and needs all three values",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "model provider from the environment › the agent's API key is never sent to a different judge host (S-14)",
+     "status": "pass",
+     "ms": 0
+    },
+    {
+     "name": "model provider from the environment › the judge's SENTINEL_ settings fall back to the agent's",
+     "status": "pass",
+     "ms": 0
     }
    ]
   },
@@ -918,12 +1423,27 @@
    ]
   },
   {
+   "file": "packages/core/test/requestAuth.test.ts",
+   "tests": [
+    {
+     "name": "signed IPC requests (S-6) › recovers the signer of an untouched request",
+     "status": "pass",
+     "ms": 7
+    },
+    {
+     "name": "signed IPC requests (S-6) › refuses a changed request, another account, an expired or unsigned one, and a spoofed sender",
+     "status": "pass",
+     "ms": 12
+    }
+   ]
+  },
+  {
    "file": "packages/core/test/vectors.test.ts",
    "tests": [
     {
      "name": "cross-language vectors › contracts/test/vectors/core.json is current (run `pnpm --filter ./packages/core vectors` if not)",
      "status": "pass",
-     "ms": 41
+     "ms": 50
     },
     {
      "name": "cross-language vectors › every ledger action names its signing lane",
@@ -938,82 +1458,87 @@
     {
      "name": "verifyMemory (spec section 6 order) › verifies a correctly signed and anchored memory",
      "status": "pass",
-     "ms": 10
+     "ms": 14
     },
     {
      "name": "verifyMemory (spec section 6 order) › 1. NO_ANCHOR",
      "status": "pass",
-     "ms": 2
+     "ms": 4
     },
     {
      "name": "verifyMemory (spec section 6 order) › 2. BODY_UNAVAILABLE and DECRYPT_FAILED keep the fetch's reason and detail",
      "status": "pass",
-     "ms": 2
+     "ms": 3
     },
     {
      "name": "verifyMemory (spec section 6 order) › 2. MALFORMED_ENVELOPE for anything that is not a valid blob",
      "status": "pass",
-     "ms": 6
+     "ms": 4
     },
     {
      "name": "verifyMemory (spec section 6 order) › 2. ID_MISMATCH when the blob's id differs from the anchor or the requested id",
      "status": "pass",
-     "ms": 5
+     "ms": 4
     },
     {
      "name": "verifyMemory (spec section 6 order) › 2. ACCOUNT_MISMATCH",
      "status": "pass",
-     "ms": 1
+     "ms": 2
     },
     {
      "name": "verifyMemory (spec section 6 order) › 3. T-05 BODY_HASH_MISMATCH when the body on IPFS was swapped",
      "status": "pass",
-     "ms": 1
+     "ms": 2
     },
     {
      "name": "verifyMemory (spec section 6 order) › 3. BODY_LEN_MISMATCH",
      "status": "pass",
-     "ms": 1
+     "ms": 2
     },
     {
      "name": "verifyMemory (spec section 6 order) › 3. PARENTS_HASH_MISMATCH, NAMESPACE_MISMATCH, HEADER_HASH_MISMATCH",
      "status": "pass",
-     "ms": 5
+     "ms": 3
     },
     {
      "name": "verifyMemory (spec section 6 order) › 4. BAD_SIGNATURE for a signature that cannot be recovered",
      "status": "pass",
-     "ms": 3
+     "ms": 2
     },
     {
      "name": "verifyMemory (spec section 6 order) › 4. SIGNER_MISMATCH when the anchor names someone else",
      "status": "pass",
-     "ms": 7
+     "ms": 5
     },
     {
      "name": "verifyMemory (spec section 6 order) › 5. UNBOUND_KEY for a key LaneRegistry never bound",
      "status": "pass",
-     "ms": 3
+     "ms": 5
     },
     {
      "name": "verifyMemory (spec section 6 order) › 5. LANE_MISMATCH: the agent key claims the user lane (off-chain T-03)",
      "status": "pass",
-     "ms": 3
+     "ms": 5
+    },
+    {
+     "name": "verifyMemory (spec section 6 order) › 5. DECISION_NOT_CONTROL: only the control lane may write payment decisions (S-7)",
+     "status": "pass",
+     "ms": 11
     },
     {
      "name": "verifyMemory (spec section 6 order) › 5. historical binding: a revoked key's earlier memories still verify, later ones do not",
      "status": "pass",
-     "ms": 7
+     "ms": 9
     },
     {
      "name": "verifyMemory (spec section 6 order) › 6. REFBLOCK_AFTER_ANCHOR",
      "status": "pass",
-     "ms": 5
+     "ms": 4
     },
     {
      "name": "verifyMemory (spec section 6 order) › accepts mixed-case hex in anchor records",
      "status": "pass",
-     "ms": 3
+     "ms": 4
     }
    ]
   },
@@ -1023,17 +1548,22 @@
     {
      "name": "NFR-07: no delete or unpin path › source contains no IPFS unpin",
      "status": "pass",
-     "ms": 6
+     "ms": 147
     },
     {
      "name": "NFR-07: no delete or unpin path › source contains no HTTP DELETE to a pinning service",
      "status": "pass",
-     "ms": 4
+     "ms": 78
     },
     {
      "name": "NFR-07: no delete or unpin path › source contains no deleting anchors from the cache",
      "status": "pass",
-     "ms": 2
+     "ms": 52
+    },
+    {
+     "name": "NFR-07: no delete or unpin path › a URL in a string does not hide the rest of the line, and comments still don't count",
+     "status": "pass",
+     "ms": 0
     }
    ]
   },
@@ -1043,7 +1573,7 @@
     {
      "name": "keystore v3 › round-trips an EVM key and records its address and role",
      "status": "pass",
-     "ms": 40
+     "ms": 43
     },
     {
      "name": "keystore v3 › the data key has no address",
@@ -1053,42 +1583,57 @@
     {
      "name": "keystore v3 › wrong passphrase, tampering and bad input fail without leaking the key",
      "status": "pass",
-     "ms": 9
+     "ms": 12
     },
     {
      "name": "keystore v3 › detects an address that does not match the key",
      "status": "pass",
-     "ms": 5
+     "ms": 10
     },
     {
      "name": "keystore v3 › writes 0600 files, never overwrites, and refuses another role's file (I-12)",
      "status": "pass",
-     "ms": 9
+     "ms": 12
+    },
+    {
+     "name": "keystore v3 › binds the role tag with a second MAC: a relabelled file is refused, a legacy file needs migrating (I-12)",
+     "status": "pass",
+     "ms": 23
+    },
+    {
+     "name": "keystore v3 › refuses scrypt parameters a hostile file could use to exhaust memory",
+     "status": "pass",
+     "ms": 4
     },
     {
      "name": "keystore v3 › Foundry's cast reads Tyrell keystores",
      "status": "pass",
-     "ms": 62
+     "ms": 1886
     },
     {
      "name": "AES-256-GCM sealing › round-trips and binds the account and memory id",
      "status": "pass",
-     "ms": 5
+     "ms": 12
     },
     {
      "name": "AES-256-GCM sealing › two seals of the same blob differ (random nonce)",
      "status": "pass",
-     "ms": 0
+     "ms": 7
     },
     {
      "name": "AES-256-GCM sealing › rejects non-JSON plaintext and wrong key sizes",
      "status": "pass",
-     "ms": 1
+     "ms": 4
+    },
+    {
+     "name": "blob stores › reads gateway bodies with a hard size cap, without buffering past it",
+     "status": "pass",
+     "ms": 10
     },
     {
      "name": "blob stores › cidOf matches IPFS for the empty raw block",
      "status": "pass",
-     "ms": 1
+     "ms": 0
     },
     {
      "name": "blob stores › memory and dir stores round-trip; the dir store catches swapped content",
@@ -1108,7 +1653,7 @@
     {
      "name": "ProjectionDb › recall searches only the visible set, and FTS syntax in queries is inert",
      "status": "pass",
-     "ms": 15
+     "ms": 9
     },
     {
      "name": "ProjectionDb › setVisible is atomic",
@@ -1128,169 +1673,149 @@
      "fuzzRuns": 1000
     },
     {
-     "name": "test_agentMessages",
+     "name": "test_agentKeysCannotBeSquatted",
      "status": "pass",
-     "gas": 310460
+     "gas": 412294
+    },
+    {
+     "name": "test_agentLimitsAreNotPerToken",
+     "status": "pass",
+     "gas": 80824
     },
     {
      "name": "test_agentsStopWhenTheQieIdLapses",
      "status": "pass",
-     "gas": 62236
+     "gas": 62191
     },
     {
      "name": "test_agentsStopWhenTheQieIdMoves",
      "status": "pass",
-     "gas": 128683
+     "gas": 139955
+    },
+    {
+     "name": "test_agentsView",
+     "status": "pass",
+     "gas": 366974
     },
     {
      "name": "test_bindEmitsAndRebindReplaces",
      "status": "pass",
-     "gas": 91339
+     "gas": 91353
     },
     {
      "name": "test_bindRequiresHoldingTheQieId",
      "status": "pass",
-     "gas": 62165
-    },
-    {
-     "name": "test_bondAndWithdraw",
-     "status": "pass",
-     "gas": 130231
-    },
-    {
-     "name": "test_constructorRejectsBadParams",
-     "status": "pass",
-     "gas": 190496
-    },
-    {
-     "name": "test_contestWindowCloses",
-     "status": "pass",
-     "gas": 264992
-    },
-    {
-     "name": "test_contestedReportArbiterDismisses",
-     "status": "pass",
-     "gas": 359077
-    },
-    {
-     "name": "test_contestedReportArbiterUpholds",
-     "status": "pass",
-     "gas": 361484
-    },
-    {
-     "name": "test_dealCancelAndReclaim",
-     "status": "pass",
-     "gas": 726154
-    },
-    {
-     "name": "test_dealConfirmedPaysAndBuildsReputation",
-     "status": "pass",
-     "gas": 564326
-    },
-    {
-     "name": "test_dealRules",
-     "status": "pass",
-     "gas": 373944
+     "gas": 62272
     },
     {
      "name": "test_delegatedPermissionsAndPayees",
      "status": "pass",
-     "gas": 118909
+     "gas": 122067
     },
     {
      "name": "test_freezeStopsEveryAgent",
      "status": "pass",
-     "gas": 82811
+     "gas": 85365
     },
     {
      "name": "test_maxAgentsPerHuman",
      "status": "pass",
-     "gas": 13782795
+     "gas": 16038188
     },
     {
-     "name": "test_networkLinkAndBanAreGuarded",
+     "name": "test_memoryGateNeedsTheMemoryPermission",
      "status": "pass",
-     "gas": 28754
+     "gas": 587350
+    },
+    {
+     "name": "test_memoryGateStopsAFrozenOrMismatchedAgent",
+     "status": "pass",
+     "gas": 465526
+    },
+    {
+     "name": "test_networkLinkBanAndUnbanAreGuarded",
+     "status": "pass",
+     "gas": 89482
     },
     {
      "name": "test_newHolderOfAMovedNameTakesTheBinding",
      "status": "pass",
-     "gas": 98707
+     "gas": 98726
     },
     {
      "name": "test_noQuotaFailsClosed",
      "status": "pass",
-     "gas": 54657
+     "gas": 56879
     },
     {
-     "name": "test_onlyAuthorisedSpendersCanCharge",
+     "name": "test_onlyAuthorisedSpendersCanChargeOrRefund",
      "status": "pass",
-     "gas": 53089
+     "gas": 77682
     },
     {
      "name": "test_onlyTheHumanManagesTheirAgents",
      "status": "pass",
-     "gas": 45895
+     "gas": 46056
     },
     {
      "name": "test_payForAgentHappyPath",
      "status": "pass",
-     "gas": 250464
+     "gas": 279305
     },
     {
      "name": "test_payForAgentNeedsARegistry",
      "status": "pass",
-     "gas": 32483
+     "gas": 32539
+    },
+    {
+     "name": "test_payForAgentOnlyForTheVaultsHuman",
+     "status": "pass",
+     "gas": 75739
     },
     {
      "name": "test_payForAgentStillAppliesEveryVaultRule",
      "status": "pass",
-     "gas": 390489
+     "gas": 449698
     },
     {
      "name": "test_perAgentLimits",
      "status": "pass",
-     "gas": 285190
+     "gas": 315102
+    },
+    {
+     "name": "test_plainPayClosedOnceARegistryIsLinked",
+     "status": "pass",
+     "gas": 194997
+    },
+    {
+     "name": "test_refundIsBoundedByWhatTheSpenderCharged",
+     "status": "pass",
+     "gas": 302850
     },
     {
      "name": "test_registerAgentRules",
      "status": "pass",
-     "gas": 387772
-    },
-    {
-     "name": "test_reportRules",
-     "status": "pass",
-     "gas": 97318
-    },
-    {
-     "name": "test_reputationReflectsHistory",
-     "status": "pass",
-     "gas": 388028
+     "gas": 460681
     },
     {
      "name": "test_resolverOnlyCountsTheQieRecord",
      "status": "pass",
-     "gas": 15145
+     "gas": 15125
     },
     {
      "name": "test_revokeIsPermanentAndPerAgent",
      "status": "pass",
-     "gas": 122651
+     "gas": 132903
+    },
+    {
+     "name": "test_rotateAgentKey",
+     "status": "pass",
+     "gas": 483712
     },
     {
      "name": "test_sharedHumanQuotaAcrossAgents",
      "status": "pass",
-     "gas": 319141
-    },
-    {
-     "name": "test_threeUpheldReportsBanTheAgent",
-     "status": "pass",
-     "gas": 735275
-    },
-    {
-     "name": "test_uncontestedReportIsUpheldAndSlashes",
-     "status": "pass",
-     "gas": 365788
+     "gas": 349891
     }
    ]
   },
@@ -1305,57 +1830,72 @@
     {
      "name": "test_T11_signerCannotPayUnregistered",
      "status": "pass",
-     "gas": 39464
+     "gas": 41569
     },
     {
      "name": "test_attackerCannotPause",
      "status": "pass",
-     "gas": 14752
+     "gas": 24077
     },
     {
      "name": "test_constructorChecks",
      "status": "pass",
-     "gas": 124668
+     "gas": 125049
     },
     {
      "name": "test_dailyCapAndRollover",
      "status": "pass",
-     "gas": 285582
+     "gas": 288134
     },
     {
      "name": "test_dayBoundaryIsUtcMidnight",
      "status": "pass",
-     "gas": 244021
+     "gas": 246435
     },
     {
      "name": "test_decisionIdOnceAndNonZero",
      "status": "pass",
-     "gas": 156334
+     "gas": 158792
+    },
+    {
+     "name": "test_extraPauserFromTheConstructor",
+     "status": "pass",
+     "gas": 1314930
     },
     {
      "name": "test_globalDailyCapAcrossPayees",
      "status": "pass",
-     "gas": 397470
+     "gas": 399906
+    },
+    {
+     "name": "test_lastAdminCannotLeave",
+     "status": "pass",
+     "gas": 77882
     },
     {
      "name": "test_onlySigner",
      "status": "pass",
-     "gas": 34170
+     "gas": 34236
     },
     {
      "name": "test_overCapPerTx",
      "status": "pass",
-     "gas": 38576
+     "gas": 40681
     },
     {
      "name": "test_pauseByControlUnpauseByOwnerOnly",
      "status": "pass",
-     "gas": 168684
+     "gas": 177696
+    },
+    {
+     "name": "test_pauseRightFollowsTheControlLane",
+     "status": "pass",
+     "gas": 120270
     },
     {
      "name": "test_payHappyPath",
      "status": "pass",
-     "gas": 155540
+     "gas": 157802
     },
     {
      "name": "test_rejectsNativeCoin",
@@ -1365,32 +1905,32 @@
     {
      "name": "test_setGlobalCapOwnerOnly",
      "status": "pass",
-     "gas": 17194
+     "gas": 17063
     },
     {
      "name": "test_suspendedAndRemovedPayeesBlocked",
      "status": "pass",
-     "gas": 343247
+     "gas": 347478
     },
     {
      "name": "test_tokenWithoutGlobalCapCannotBePaid",
      "status": "pass",
-     "gas": 57516
+     "gas": 59720
     },
     {
      "name": "test_withdrawOwnerOnly",
      "status": "pass",
-     "gas": 61618
+     "gas": 61486
     },
     {
      "name": "test_wrongToken",
      "status": "pass",
-     "gas": 618664
+     "gas": 620835
     },
     {
      "name": "test_zeroAmount",
      "status": "pass",
-     "gas": 36360
+     "gas": 38509
     }
    ]
   },
@@ -1430,12 +1970,12 @@
     {
      "name": "test_addEmitsEvent",
      "status": "pass",
-     "gas": 713465
+     "gas": 714872
     },
     {
      "name": "test_invalidLaneAndZeroKey",
      "status": "pass",
-     "gas": 29455
+     "gas": 29433
     },
     {
      "name": "test_invalidLaneOutOfRange",
@@ -1445,7 +1985,7 @@
     {
      "name": "test_keyCannotJoinTwoLanes",
      "status": "pass",
-     "gas": 31113
+     "gas": 31158
     },
     {
      "name": "test_oneActiveKeyPerLane",
@@ -1456,6 +1996,11 @@
      "name": "test_onlyOwner",
      "status": "pass",
      "gas": 26254
+    },
+    {
+     "name": "test_ownershipCannotBeRenounced",
+     "status": "pass",
+     "gas": 14047
     },
     {
      "name": "test_ownershipIsTwoStep",
@@ -1480,17 +2025,17 @@
     {
      "name": "test_rotateIsAtomic",
      "status": "pass",
-     "gas": 59664
+     "gas": 59642
     },
     {
      "name": "test_rotateToUsedKeyRevertsWhole",
      "status": "pass",
-     "gas": 33352
+     "gas": 33374
     },
     {
      "name": "test_setUpBindsFourLanes",
      "status": "pass",
-     "gas": 34964
+     "gas": 34899
     }
    ]
   },
@@ -1505,22 +2050,22 @@
     {
      "name": "test_T03_agentClaimingUserLaneReverts",
      "status": "pass",
-     "gas": 35260
+     "gas": 35347
     },
     {
      "name": "test_T04_revokedKeyReverts",
      "status": "pass",
-     "gas": 51604
+     "gas": 51691
     },
     {
      "name": "test_anchorHappyPath",
      "status": "pass",
-     "gas": 97450
+     "gas": 99821
     },
     {
      "name": "test_anchorOnceOnly",
      "status": "pass",
-     "gas": 87466
+     "gas": 89775
     },
     {
      "name": "test_badAccountReverts",
@@ -1530,17 +2075,17 @@
     {
      "name": "test_badMemoryFields",
      "status": "pass",
-     "gas": 80626
+     "gas": 80713
     },
     {
      "name": "test_batch",
      "status": "pass",
-     "gas": 1323186
+     "gas": 1326239
     },
     {
      "name": "test_batchIsAtomic",
      "status": "pass",
-     "gas": 108095
+     "gas": 108366
     },
     {
      "name": "test_batchSizeChecks",
@@ -1550,27 +2095,27 @@
     {
      "name": "test_domainSeparatorBindsChainAndContract",
      "status": "pass",
-     "gas": 5936
+     "gas": 5958
     },
     {
      "name": "test_everyLaneCanAnchorItsOwn",
      "status": "pass",
-     "gas": 290023
+     "gas": 292756
     },
     {
      "name": "test_frontRunWithJunkCidBlocked",
      "status": "pass",
-     "gas": 89992
+     "gas": 92272
     },
     {
      "name": "test_highSSignatureRejected",
      "status": "pass",
-     "gas": 25458
+     "gas": 25516
     },
     {
      "name": "test_malformedSignatureReverts",
      "status": "pass",
-     "gas": 35354
+     "gas": 35470
     },
     {
      "name": "test_onlySubmitter",
@@ -1578,34 +2123,184 @@
      "gas": 19406
     },
     {
+     "name": "test_ownershipCannotBeRenounced",
+     "status": "pass",
+     "gas": 14109
+    },
+    {
      "name": "test_rotatedKeyAnchorsOldKeyRefused",
      "status": "pass",
-     "gas": 151926
+     "gas": 154326
     },
     {
      "name": "test_setSubmitterOnlyOwner",
      "status": "pass",
-     "gas": 32796
+     "gas": 32887
     },
     {
      "name": "test_signatureNotReplayableOnAnotherDeployment",
      "status": "pass",
-     "gas": 1245220
+     "gas": 1523206
     },
     {
      "name": "test_tamperedFieldBreaksSignature",
      "status": "pass",
-     "gas": 35160
+     "gas": 35247
     },
     {
      "name": "test_typehashAndDigestMatchSpec",
      "status": "pass",
-     "gas": 10505
+     "gas": 10578
     },
     {
      "name": "test_unknownSignerReverts",
      "status": "pass",
-     "gas": 34653
+     "gas": 34740
+    }
+   ]
+  },
+  {
+   "suite": "Network.t.sol:NetworkTest",
+   "tests": [
+    {
+     "name": "test_acceptedMessagesCannotBeReplayed",
+     "status": "pass",
+     "gas": 324932
+    },
+    {
+     "name": "test_agentMessages",
+     "status": "pass",
+     "gas": 324507
+    },
+    {
+     "name": "test_arbiterCannotDecideTheirOwnDeal",
+     "status": "pass",
+     "gas": 902687
+    },
+    {
+     "name": "test_arbiterCannotJudgeTheirOwnCase",
+     "status": "pass",
+     "gas": 1025080
+    },
+    {
+     "name": "test_arbiterCannotUnbanTheirOwnAgent",
+     "status": "pass",
+     "gas": 440777
+    },
+    {
+     "name": "test_arbiterRotationAndNoRenounce",
+     "status": "pass",
+     "gas": 37988
+    },
+    {
+     "name": "test_bondAndTwoStepWithdraw",
+     "status": "pass",
+     "gas": 217417
+    },
+    {
+     "name": "test_cannotDodgeASlashByWithdrawing",
+     "status": "pass",
+     "gas": 414183
+    },
+    {
+     "name": "test_constructorRejectsBadParams",
+     "status": "pass",
+     "gas": 368488
+    },
+    {
+     "name": "test_contestWindowCloses",
+     "status": "pass",
+     "gas": 312520
+    },
+    {
+     "name": "test_contestedReportArbiterDismisses",
+     "status": "pass",
+     "gas": 392797
+    },
+    {
+     "name": "test_contestedReportArbiterUpholds",
+     "status": "pass",
+     "gas": 404035
+    },
+    {
+     "name": "test_contestedReportLapsesWithoutARuling",
+     "status": "pass",
+     "gas": 362736
+    },
+    {
+     "name": "test_dealCancelAndReclaimRefundTheQuota",
+     "status": "pass",
+     "gas": 763179
+    },
+    {
+     "name": "test_dealConfirmedPaysAndBuildsReputation",
+     "status": "pass",
+     "gas": 617147
+    },
+    {
+     "name": "test_dealRefundsSurviveSpenderRemoval",
+     "status": "pass",
+     "gas": 732133
+    },
+    {
+     "name": "test_dealRules",
+     "status": "pass",
+     "gas": 386791
+    },
+    {
+     "name": "test_dealsNeedDealNotPay",
+     "status": "pass",
+     "gas": 567902
+    },
+    {
+     "name": "test_deliverAfterTheDeadlineIsRefused",
+     "status": "pass",
+     "gas": 524758
+    },
+    {
+     "name": "test_deliveredDealProtectsThePayee",
+     "status": "pass",
+     "gas": 611751
+    },
+    {
+     "name": "test_disputedDealArbiterDecides",
+     "status": "pass",
+     "gas": 874636
+    },
+    {
+     "name": "test_disputedDealLapsesToThePayer",
+     "status": "pass",
+     "gas": 507153
+    },
+    {
+     "name": "test_reportLimits",
+     "status": "pass",
+     "gas": 2667819
+    },
+    {
+     "name": "test_reportRules",
+     "status": "pass",
+     "gas": 100237
+    },
+    {
+     "name": "test_reputationReflectsHistory",
+     "status": "pass",
+     "gas": 557502
+    },
+    {
+     "name": "test_threeUpheldRulingsBanAndAnAppealLiftsIt",
+     "status": "pass",
+     "gas": 937465
+    },
+    {
+     "name": "test_uncontestedReportOnlyRefundsTheReporter",
+     "status": "pass",
+     "gas": 368167
+    },
+    {
+     "name": "test_uncontestedReportsNeverBan",
+     "status": "pass",
+     "gas": 780990
     }
    ]
   },
@@ -1735,17 +2430,17 @@
     {
      "name": "test_ledgerVectorsAndTypeScriptSignatureAddsPayee",
      "status": "pass",
-     "gas": 1401436
+     "gas": 1402843
     },
     {
      "name": "test_memoryVectorsAndTypeScriptSignatureAnchor",
      "status": "pass",
-     "gas": 1407544
+     "gas": 1425077
     },
     {
      "name": "test_otherLedgerTypehashes",
      "status": "pass",
-     "gas": 3251551
+     "gas": 3252958
     }
    ]
   }

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createWalletClient, erc20Abi, formatUnits, http, keccak256, parseUnits, toBytes, type Address, type Hex } from "viem";
+import { createWalletClient, erc20Abi, formatUnits, keccak256, parseUnits, toBytes, type Address, type Hex } from "viem";
 import { uuidv7 } from "@tyrell/core";
-import { guardedVaultAbi, memoryAnchorAbi, networks, readLedger, tyrellLedgerAbi } from "@tyrell/chain";
+import { guardedVaultAbi, memoryAnchorAbi, networks, readLedger, sendHttp, tyrellLedgerAbi } from "@tyrell/chain";
 import { chainFor } from "@tyrell/control";
 import { account, clients, deployment, home, readConfig } from "./config.js";
 
@@ -56,7 +56,7 @@ export async function signerLeakDrill(amount = "1") {
   const pub = clients(c)[0]!;
   const key = account("signer", "signer");
   const decimals = await pub.readContract({ address: d.token, abi: erc20Abi, functionName: "decimals" });
-  const wallet = createWalletClient({ account: key, chain: chainFor(d.chainId, c.rpcs[0]!), transport: http(c.rpcs[0]!) });
+  const wallet = createWalletClient({ account: key, chain: chainFor(d.chainId, c.rpcs[0]!), transport: sendHttp(c.rpcs[0]!) });
   const fakePayee = keccak256(toBytes("payee:attacker"));
   const hash = await wallet.writeContract({
     address: d.guardedVault,

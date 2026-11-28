@@ -1,7 +1,6 @@
 import {
   createWalletClient,
   defineChain,
-  http,
   parseEventLogs,
   recoverTypedDataAddress,
   type Account,
@@ -11,7 +10,7 @@ import {
   type WalletClient,
 } from "viem";
 import { Blob, Kind, Lane, memoryTypedData, toMemoryStruct, type AnchorRecord, type Id16 } from "@tyrell/core";
-import { memoryAnchorAbi, laneRegistryAbi, qieMainnet, qieTestnet, readSnapshot, tyrellLedgerAbi, type Deployment } from "@tyrell/chain";
+import { memoryAnchorAbi, laneRegistryAbi, qieMainnet, qieTestnet, readSnapshot, sendHttp, tyrellLedgerAbi, type Deployment } from "@tyrell/chain";
 import { sealBlob, type BlobStore, type DataKey, type ProjectionDb } from "@tyrell/storage";
 import { anchorDomain, buildProjection, recallRows, storeFetcher, type BuiltProjection } from "./projection.js";
 
@@ -59,7 +58,7 @@ export class Control {
   private last?: BuiltProjection;
 
   constructor(private readonly o: ControlOptions) {
-    this.wallet = createWalletClient({ account: o.submitter, chain: chainFor(o.deployment.chainId, o.rpc), transport: http(o.rpc) });
+    this.wallet = createWalletClient({ account: o.submitter, chain: chainFor(o.deployment.chainId, o.rpc), transport: sendHttp(o.rpc) });
   }
 
   private get reader(): PublicClient {

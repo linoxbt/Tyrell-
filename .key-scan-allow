@@ -3,3 +3,4 @@
 contracts/test/vectors/*.json
 contracts/deployments/*.json
 apps/web/public/snapshot.json*
+apps/web/test/fixtures/snapshot-*.json

@@ -8,7 +8,7 @@ coverage/
 # Foundry
 contracts/out/
 contracts/cache/
-contracts/broadcast/*/31337/
+contracts/broadcast/
 # local state and keys never belong in git
 .tyrell/
 *.keystore.json

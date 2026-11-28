@@ -1,9 +1,9 @@
 import type { Server } from "node:net";
-import { createWalletClient, http, recoverMessageAddress, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
+import { createWalletClient, recoverMessageAddress, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
 import type { LocalAccount } from "viem/accounts";
 import { z } from "zod";
 import { Lane, payRequestDigest, type Id16 } from "@tyrell/core";
-import { guardedVaultAbi, laneRegistryAbi, type Deployment } from "@tyrell/chain";
+import { guardedVaultAbi, laneRegistryAbi, sendHttp, type Deployment } from "@tyrell/chain";
 import { serve } from "@tyrell/ipc";
 import { chainFor } from "@tyrell/control";
 
@@ -45,7 +45,7 @@ export class VaultSigner {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly o: VaultSignerOptions) {
-    this.wallet = createWalletClient({ account: o.key, chain: chainFor(o.deployment.chainId, o.rpc), transport: http(o.rpc) });
+    this.wallet = createWalletClient({ account: o.key, chain: chainFor(o.deployment.chainId, o.rpc), transport: sendHttp(o.rpc) });
   }
 
   private now(): number {

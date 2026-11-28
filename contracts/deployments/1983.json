@@ -1,0 +1,12 @@
+{
+  "acct": "0x3fa779d003364d2d5feed156d48be0a74fd32a405001e61fbd30d4cc29cd8b31",
+  "chainId": 1983,
+  "guardedVault": "0xe62f1A0455C5F50636469f76E2Ff2027f39f9250",
+  "laneRegistry": "0x7e33aa07954948114475054794291B3d97866044",
+  "memoryAnchor": "0x7612fbbDa592ae7C775C307A34a43b12Ac7Ab9b1",
+  "owner": "0x8064658ac55cbE281C39f45871752f10c821fE65",
+  "startBlock": 10024176,
+  "testToken": true,
+  "token": "0x269D0B5646A2F352332cC5F09302Abf6817c7aFe",
+  "tyrellLedger": "0x30e5087182584a49eC70830f9867A9198187Da0C"
+}

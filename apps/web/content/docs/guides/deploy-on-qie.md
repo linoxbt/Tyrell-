@@ -5,6 +5,8 @@ description: Generate keys, deploy the four contracts, register lane keys from Q
 
 This guide takes you from an empty machine to a running Tyrell deployment on QIE. Do it on QIE Testnet (chain 1983) first, then repeat on QIE Mainnet (chain 1990) with a fresh `TYRELL_HOME` so testnet keys are never reused.
 
+A complete run of this guide on QIE Testnet, with every contract address and transaction, is in [`docs/TESTNET.md`](https://github.com/linoxbt/Tyrell-/blob/main/docs/TESTNET.md). It also records one thing to know about QIE's nodes: they answer `eth_fillTransaction` with the intrinsic gas only, so Tyrell's processes send through a transport that makes viem estimate the gas instead.
+
 ## Before you start
 
 | You need | Why |
@@ -109,7 +111,7 @@ TYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=$(cat $TYRELL_HOME/api-tok
 ```sh
 pnpm tyrell payee add --label landlord --qie-id landlord.qie --cap 5 --daily 5   # mainnet
 pnpm tyrell payee add --label landlord --address 0x… --cap 5 --daily 5          # testnet
-pnpm tyrell say "pay rent to landlord, 5 QUSDC, on the 1st"
+pnpm tyrell say "pay rent to landlord (0x…), 5 QUSDC, on the 1st"   # Steward pays only an address you gave
 export FORTYTWO_API_KEY=...      # or LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
 pnpm tyrell steward "pay this month's rent"
 ```
