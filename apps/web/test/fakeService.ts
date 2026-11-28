@@ -38,6 +38,9 @@ const registryAbi = [
   { type: "function", name: "activeKey", stateMutability: "view", inputs: [{ type: "uint8" }], outputs: [{ type: "address" }] },
 ] as const;
 
+/** The address the fake QIE ID landlord.qie resolves to. */
+export const FAKE_LANDLORD = "0x00000000000000000000000000000000000000Ad" as Address;
+
 export interface FakeService {
   url: string;
   calls: Call[];
@@ -129,6 +132,11 @@ export async function startFakeService(chainUrl: string): Promise<FakeService> {
           return send(200, { submitter: { address: a.addresses.submitter, qie: sub }, signer: { address: a.addresses.signer, qie: sig }, low: Number(sub) < 0.01 || Number(sig) < 0.01 });
         }
         if (what === "POST say") return send(200, { memoryId: "0x01" + "a".repeat(30) });
+        // QIE ID: landlord.qie resolves (both ways) to a fixed address; anything else does not resolve
+        if (what === "POST resolve") {
+          const n = String(body?.qieId ?? "").toLowerCase().replace(/(\.qie)?$/, ".qie");
+          return n === "landlord.qie" ? send(200, { name: n, address: FAKE_LANDLORD }) : send(422, { error: `${n} does not resolve to an address` });
+        }
         if (what === "POST payees") return send(200, { ok: true });
         if (what.startsWith("POST removepayee/")) return send(200, { ok: true });
         if (what === "POST steward") {

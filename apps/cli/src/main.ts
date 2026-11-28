@@ -13,7 +13,7 @@ import { blast, createNextKey, finishRotation, incidents, ingestScan, mermaid, p
 import { attackTable, runAttacks } from "./attacks.js";
 import { capsCheck, evidence, signerLeakDrill } from "./mainnet.js";
 import * as nw from "./network.js";
-import { McpQieIdResolver } from "./payee.js";
+import { McpQieIdResolver, qieIdNetwork, resolvePayeeAddress } from "./payee.js";
 import { account } from "./config.js";
 import { agentNetworkAbi, agentRegistryAbi, laneRegistryAbi } from "@tyrell/chain";
 import { agentKeyRotationSigner, agentRegistrationSigner, codeText, messageBodyHash, signAgentKeyRotation, signAgentMessage, signAgentRegistration } from "@tyrell/core";
@@ -145,6 +145,27 @@ program
       const script = join(import.meta.dirname, "../../../scripts/probe.ts");
       const r = spawnSync(process.execPath, ["--import", "tsx", script], { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: process.env.NODE_USE_ENV_PROXY ?? "1" } });
       if (r.status) process.exitCode = r.status;
+    }),
+  );
+
+program
+  .command("resolve <qieId>")
+  .description("Look up a QIE ID (name.qie) through the QIE MCP server; refused unless the address reverse-resolves to the same name")
+  .action(
+    run(async (qieId: string) => {
+      let network: "mainnet" | "testnet" | "local" = "mainnet";
+      try {
+        network = readConfig().network;
+      } catch {
+        /* no Tyrell home: names live on mainnet */
+      }
+      const r = new McpQieIdResolver(undefined, qieIdNetwork(network));
+      try {
+        const name = qieId.trim().toLowerCase().endsWith(".qie") ? qieId.trim().toLowerCase() : `${qieId.trim().toLowerCase()}.qie`;
+        print({ name, address: await resolvePayeeAddress(r, name) });
+      } finally {
+        await r.close();
+      }
     }),
   );
 

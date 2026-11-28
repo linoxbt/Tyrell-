@@ -31,6 +31,7 @@ const ROUTES: RouteDef[] = [
   { verb: "POST", ours: ["link"], service: () => "/v1/accounts/link", kind: "link", timeoutMs: 30_000 },
   { verb: "GET", ours: ["accounts", ":id", "balance"], service: (p) => `/v1/accounts/${p.id}/balance` },
   { verb: "POST", ours: ["accounts", ":id", "say"], service: (p) => `/v1/accounts/${p.id}/say`, kind: "say", timeoutMs: 60_000 },
+  { verb: "POST", ours: ["accounts", ":id", "resolve"], service: (p) => `/v1/accounts/${p.id}/resolve`, kind: "resolve", timeoutMs: 60_000 },
   { verb: "POST", ours: ["accounts", ":id", "payees"], service: (p) => `/v1/accounts/${p.id}/payees`, kind: "payee", timeoutMs: 60_000 },
   { verb: "POST", ours: ["accounts", ":id", "removepayee", ":label"], service: (p) => `/v1/accounts/${p.id}/removepayee/${encodeURIComponent(p.label!)}`, timeoutMs: 60_000 },
   { verb: "POST", ours: ["accounts", ":id", "delete"], service: (p) => `/v1/accounts/${p.id}/delete`, timeoutMs: 30_000 },

@@ -266,8 +266,21 @@ export class TyrellService {
     return this.op(owner, id, "user", ["say", text]);
   }
 
-  addPayee(owner: Address, id: string, p: { label: string; address: Address; capPerTx: string; capPerDay: string }) {
-    const addr = checksum(p.address);
+  /** A QIE ID's address, only if that address reverse-resolves to the same name (spec T-09). */
+  async resolveQieId(owner: Address, id: string, qieId: string): Promise<{ name: string; address: Address }> {
+    const r = (await this.op(owner, id, "user", ["resolve", qieId], 60_000)) as { name?: string; address?: string };
+    if (typeof r?.address !== "string" || typeof r.name !== "string") throw new ServiceError(422, `could not resolve ${qieId}`);
+    return { name: r.name, address: checksum(r.address as Address) };
+  }
+
+  async addPayee(owner: Address, id: string, p: { label: string; address?: Address; qieId?: string; capPerTx: string; capPerDay: string }) {
+    if (p.qieId) {
+      // resolve first (and show the user the address), then the CLI resolves again and must get the same one
+      const { name, address } = await this.resolveQieId(owner, id, p.qieId);
+      const added = await this.op(owner, id, "user", ["payee", "add", "--label", p.label, "--qie-id", name, "--cap", p.capPerTx, "--daily", p.capPerDay, "--confirm", address.slice(-6)]);
+      return { ...(typeof added === "object" && added ? added : {}), qieId: name, address };
+    }
+    const addr = checksum(p.address!);
     return this.op(owner, id, "user", ["payee", "add", "--label", p.label, "--address", addr, "--cap", p.capPerTx, "--daily", p.capPerDay, "--confirm", addr.slice(-6)]);
   }
 

@@ -56,7 +56,7 @@ On a hosted account the console also acts, through this site's server (never fro
 | Where | Action |
 | --- | --- |
 | Decisions tab | **Ask your agent**: one agent turn; the reply and the decisions it made, each opening its page. **Tell Tyrell**: record an instruction as your own (user-lane) statement |
-| Overview, Payees | **Add a payee** (label, address, caps per payment and per day); a payee's page has **Remove this payee** |
+| Overview, Payees | **Add a payee** by **QIE ID** (name.qie: **Check this QIE ID** shows the address it resolves to, checked both ways, before anything is signed) or by address, with a label and caps per payment and per day; a payee's page has **Remove this payee** |
 | An incident's page | **Preview the quarantine** (what it would exclude), then **Quarantine** with a reason |
 | A seed's page | **Release this quarantine** with a reason |
 | Account tab | **Gas for your account**: both gas addresses' balances and **Top up from my wallet**; the Overview warns when they run low |

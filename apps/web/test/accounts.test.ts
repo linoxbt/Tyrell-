@@ -214,10 +214,24 @@ describe("a hosted Tyrell account, created and used from the console", () => {
       await page.goto(`${url}/console`);
       await page.getByRole("button", { name: "Add a payee" }).click();
       await page.getByLabel("Payee label").fill("plumber");
-      await page.getByLabel("Payee address").fill(other);
+      await page.getByLabel("Payee QIE ID or address").fill(other);
       await page.getByRole("button", { name: "Add payee" }).click();
       await page.getByText('Payee "plumber" added on-chain.').waitFor();
       expect(calls("payees").at(-1)).toMatchObject({ owner, body: { label: "plumber", address: other, capPerTx: "5", capPerDay: "5" } });
+
+      // by QIE ID (the spec's way): an unknown name is refused; a known one is checked, shown, then added
+      await page.getByRole("button", { name: "Add a payee" }).click();
+      await page.getByLabel("Payee QIE ID or address").fill("nobody.qie");
+      await page.getByRole("button", { name: "Check this QIE ID" }).click();
+      await page.getByText("nobody.qie does not resolve to an address").waitFor();
+      expect(await page.getByRole("button", { name: "Add payee" }).isDisabled()).toBe(true);
+      await page.getByLabel("Payee QIE ID or address").fill("landlord");
+      await page.getByRole("button", { name: "Check this QIE ID" }).click();
+      await page.getByText("Checked both ways").waitFor();
+      await page.getByRole("button", { name: "Add payee" }).click();
+      await page.getByText('Payee "landlord" (landlord.qie) added on-chain.').waitFor();
+      expect(calls("payees").at(-1)).toMatchObject({ owner, body: { label: "landlord", qieId: "landlord.qie", capPerTx: "5", capPerDay: "5" } });
+      expect(calls("payees").at(-1)!.body).not.toHaveProperty("address");
       await shot(page, "action-payee-1280");
       await page.getByRole("button", { name: "Open payee school" }).click();
       await page.getByRole("button", { name: "Remove this payee" }).click();

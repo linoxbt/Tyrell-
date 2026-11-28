@@ -88,6 +88,7 @@ export async function accountsOf(owner: Address, env: NodeJS.ProcessEnv = proces
 export const ACCOUNT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const str = (v: unknown, min: number, max: number) => typeof v === "string" && v.trim().length >= min && v.length <= max;
 const addr = (v: unknown) => typeof v === "string" && isAddress(v);
+const qieName = (v: unknown) => typeof v === "string" && /^[a-z0-9][a-z0-9-]{0,62}(\.qie)?$/i.test(v.trim());
 const units = (v: unknown) => typeof v === "string" && /^\d{1,30}(\.\d{1,18})?$/.test(v) && Number(v) > 0;
 
 export function validate(kind: string, b: Record<string, unknown>): string | undefined {
@@ -110,8 +111,12 @@ export function validate(kind: string, b: Record<string, unknown>): string | und
       return str(b.message, 1, 2000) ? undefined : "Write a message for your agent (up to 2,000 characters).";
     case "payee":
       if (!str(b.label, 1, 32) || !/^[\x20-\x7e]+$/.test(String(b.label))) return "The label must be 1 to 32 plain characters.";
-      if (!addr(b.address)) return "That is not an address.";
+      if ((b.address === undefined) === (b.qieId === undefined)) return "Give a QIE ID or an address.";
+      if (b.address !== undefined && !addr(b.address)) return "That is not an address.";
+      if (b.qieId !== undefined && !qieName(b.qieId)) return "That is not a QIE ID (like name.qie).";
       return units(b.capPerTx) && units(b.capPerDay) ? undefined : "Caps must be positive amounts, like 5 or 2.5.";
+    case "resolve":
+      return qieName(b.qieId) ? undefined : "Enter a QIE ID, like name.qie.";
     case "quarantine":
       if (!["source", "memory"].includes(String(b.type))) return "Quarantine a source or a memory.";
       if (!str(b.value, 1, 200)) return "Say what to quarantine.";

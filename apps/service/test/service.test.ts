@@ -8,6 +8,7 @@ import { createWalletClient, getAddress, http, keccak256, parseEther, toBytes, t
 import { guardedVaultAbi, laneRegistryAbi, tyrellTestUSDAbi } from "@tyrell/chain";
 import { startAnvil, type BareAnvil } from "../../../test/support/anvil.js";
 import { gateway, RateLimiter, Sealer, TyrellService } from "../src/index.js";
+import { startFakeQieMcp } from "./fakeQieMcp.js";
 
 const ROOT = join(__dirname, "../../..");
 const artifact = (n: string) => JSON.parse(readFileSync(join(ROOT, `contracts/out/${n}.sol/${n}.json`), "utf8")) as { abi: Abi; bytecode: { object: Hex } };
@@ -23,6 +24,7 @@ let service: TyrellService;
 let server: Server;
 let base = "";
 let llm: Server;
+let qieMcp: { url: string; close: () => void };
 const llmQueue: unknown[] = [];
 
 const api = async (method: string, path: string, o: { body?: unknown; as?: Address; token?: string } = {}) => {
@@ -88,6 +90,7 @@ beforeAll(async () => {
     req.on("end", () => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ message: llmQueue.shift() ?? { content: "done" } }] })));
   });
   await new Promise<void>((r) => llm.listen(0, "127.0.0.1", () => r()));
+  qieMcp = await startFakeQieMcp({ "landlord.qie": LANDLORD, "liar.qie": LANDLORD }, {});
   dataDir = mkdtempSync(join(tmpdir(), "tyrell-service-"));
   service = new TyrellService({
     dataDir,
@@ -104,6 +107,7 @@ beforeAll(async () => {
       LLM_BASE_URL: `http://127.0.0.1:${(llm.address() as { port: number }).port}/v1`,
       LLM_API_KEY: "test-key",
       LLM_MODEL: "scripted",
+      QIE_MCP_URL: qieMcp.url,
     },
   });
   await service.start();
@@ -116,6 +120,7 @@ afterAll(async () => {
   server?.close();
   await service?.stop();
   llm?.close();
+  qieMcp?.close();
   anvil?.stop();
 });
 
@@ -212,6 +217,29 @@ describe("hosted service", () => {
     // input is validated before anything runs
     expect((await api("POST", `/v1/accounts/${a.id}/payees`, { body: { label: "x", address: "0x12", capPerTx: "5", capPerDay: "5" } })).status).toBe(400);
   }, 300_000);
+
+  it("adds a payee by QIE ID: resolved, checked both ways, then registered; a name that does not point back is refused", async () => {
+    const ok = await api("POST", `/v1/accounts/${a.id}/resolve`, { body: { qieId: "Landlord" } });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body).toEqual({ name: "landlord.qie", address: LANDLORD });
+    const liar = await api("POST", `/v1/accounts/${a.id}/resolve`, { body: { qieId: "liar.qie" } });
+    expect(liar.status).toBe(422);
+    expect(String(liar.body.error)).toContain("reverse-resolves to landlord.qie");
+    expect((await api("POST", `/v1/accounts/${a.id}/resolve`, { body: { qieId: "nobody.qie" } })).status).toBe(422);
+    expect((await api("POST", `/v1/accounts/${a.id}/resolve`, { as: owner2, body: { qieId: "landlord.qie" } })).status).toBe(404);
+    // both or neither of address / qieId is refused before anything runs
+    expect((await api("POST", `/v1/accounts/${a.id}/payees`, { body: { label: "x", address: LANDLORD, qieId: "landlord.qie", capPerTx: "5", capPerDay: "5" } })).status).toBe(400);
+    const added = await api("POST", `/v1/accounts/${a.id}/payees`, { body: { label: "home", qieId: "landlord.qie", capPerTx: "5", capPerDay: "5" } });
+    expect(added.status, JSON.stringify(added.body)).toBe(200);
+    expect(added.body).toMatchObject({ qieId: "landlord.qie", address: LANDLORD });
+    const view = await until(async () => {
+      const v = await api("GET", `/v1/accounts/${a.id}/view`);
+      const payees = (v.body?.payees ?? []) as Array<{ label: string; addr: string; active: boolean }>;
+      return payees.find((p) => p.label === "home" && p.active && p.addr.toLowerCase() === LANDLORD.toLowerCase()) ? v.body : undefined;
+    }, 60_000);
+    expect(view).toBeTruthy();
+    expect((await api("POST", `/v1/accounts/${a.id}/payees`, { body: { label: "liar", qieId: "liar.qie", capPerTx: "5", capPerDay: "5" } })).status).toBe(422);
+  }, 150_000);
 
   it("archives an account (its processes stop, nothing is deleted) and brings it back", async () => {
     expect((await api("POST", `/v1/accounts/${a.id}/archive`, { as: owner2, body: {} })).status).toBe(404);

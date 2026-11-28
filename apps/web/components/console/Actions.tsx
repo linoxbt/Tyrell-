@@ -194,11 +194,24 @@ export function AddPayee({ view }: { view: ViewDocument }) {
   const r = useRun();
   const [openForm, setOpenForm] = useState(false);
   const [label, setLabel] = useState("");
-  const [address, setAddress] = useState("");
+  // who to pay: a QIE ID (name.qie, the spec's way) or a plain address
+  const [who, setWho] = useState("");
+  const [found, setFound] = useState<{ name: string; address: Address }>();
   const [capPerTx, setCapPerTx] = useState("5");
   const [capPerDay, setCapPerDay] = useState("5");
   if (!a) return null;
   const sym = view.token?.symbol ?? "tokens";
+  const byAddress = isAddress(who);
+  const isName = !byAddress && /^[a-z0-9][a-z0-9-]{0,62}(\.qie)?$/i.test(who);
+  const name = isName ? (who.toLowerCase().endsWith(".qie") ? who.toLowerCase() : `${who.toLowerCase()}.qie`) : "";
+  const theLabel = label.trim() || (found ? found.name.replace(/\.qie$/, "") : "");
+  const ready = Boolean(theLabel) && (byAddress || (isName && found?.name === name));
+  const reset = () => {
+    setOpenForm(false);
+    setLabel("");
+    setWho("");
+    setFound(undefined);
+  };
   return (
     <div className="mt-3 border-t border-line pt-3">
       {!openForm ? (
@@ -208,12 +221,41 @@ export function AddPayee({ view }: { view: ViewDocument }) {
       ) : (
         <div className="space-y-2.5 text-[13px] text-body">
           <label className="block">
-            Label
-            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="landlord" className={field} aria-label="Payee label" />
+            QIE ID or address
+            <input
+              value={who}
+              onChange={(e) => (setWho(e.target.value.trim()), setFound(undefined))}
+              placeholder="landlord.qie"
+              className={`${field} mono`}
+              aria-label="Payee QIE ID or address"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
           </label>
+          {isName && !found && (
+            <button
+              disabled={r.busy}
+              onClick={() =>
+                r.run(async () => {
+                  const f = await service<{ name: string; address: Address }>(`accounts/${a.account}/resolve`, "POST", { qieId: name });
+                  setFound(f);
+                  return "";
+                })
+              }
+              className={small}
+            >
+              {r.busy ? "Checking…" : "Check this QIE ID"}
+            </button>
+          )}
+          {found && found.name === name && (
+            <p className="rounded-md bg-[#e6f7f0] px-2.5 py-2 text-[13px] text-ink">
+              <span className="mono">{found.name}</span> → <span className="mono">{short(found.address, 6)}</span>
+              <span className="block text-[12px] text-body">Checked both ways: that address&apos;s QIE ID is {found.name}.</span>
+            </p>
+          )}
           <label className="block">
-            Address
-            <input value={address} onChange={(e) => setAddress(e.target.value.trim())} placeholder="0x…" className={`${field} mono`} aria-label="Payee address" />
+            Label
+            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={found ? found.name.replace(/\.qie$/, "") : "landlord"} className={field} aria-label="Payee label" />
           </label>
           <div className="grid grid-cols-2 gap-2.5">
             <label className="block">
@@ -227,22 +269,21 @@ export function AddPayee({ view }: { view: ViewDocument }) {
           </div>
           <div className="flex gap-2">
             <button
-              disabled={r.busy || !label.trim() || !isAddress(address)}
+              disabled={r.busy || !ready}
               onClick={() =>
                 r.run(async () => {
-                  await service(`accounts/${a.account}/payees`, "POST", { label: label.trim(), address, capPerTx, capPerDay });
-                  setOpenForm(false);
-                  setLabel("");
-                  setAddress("");
+                  await service(`accounts/${a.account}/payees`, "POST", { label: theLabel, ...(byAddress ? { address: who } : { qieId: name }), capPerTx, capPerDay });
+                  const done = byAddress ? `Payee "${theLabel}" added on-chain.` : `Payee "${theLabel}" (${name}) added on-chain.`;
+                  reset();
                   a.reload();
-                  return `Payee "${label.trim()}" added on-chain.`;
+                  return done;
                 })
               }
               className={primary}
             >
               {r.busy ? "Adding…" : "Add payee"}
             </button>
-            <button onClick={() => setOpenForm(false)} className="rounded-lg border border-line px-4 py-2 text-[14px] text-ink hover:bg-paper">
+            <button onClick={reset} className="rounded-lg border border-line px-4 py-2 text-[14px] text-ink hover:bg-paper">
               Cancel
             </button>
           </div>

@@ -287,6 +287,10 @@ Writes a static page that hands this deployment to a new owner's QIE Wallet and 
 | `--quota <amount>` | `5` | The human's daily quota across all their agents |
 | `--consent-days <days>` | `8` | How long the agent key's consent stays valid |
 
+### tyrell resolve
+
+`tyrell resolve <name.qie>` looks a QIE ID up through the QIE MCP server and prints `{ name, address }`, but only if that address reverse-resolves to the same name; otherwise it fails and nothing is registered (spec T-09). `payee add --qie-id` runs the same check. Names are looked up on mainnet, where QIE ID lives (`QIE_ID_NETWORK` overrides).
+
 ### tyrell mcp
 
 Runs the read-only [Tyrell MCP server](/docs/guides/mcp-server) on stdio, for other agents. It reads only control's local view API (`TYRELL_API_URL`, a loopback address only, default `http://127.0.0.1:$TYRELL_API_PORT`; token from `TYRELL_API_TOKEN` or `TYRELL_HOME/api-token`), holds no keys and has no write tools. Start it from an MCP client with `pnpm --silent tyrell mcp` (`--silent` keeps pnpm's banner off the MCP stream).

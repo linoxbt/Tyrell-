@@ -25,6 +25,7 @@ export class RateLimiter {
 }
 
 const hex40 = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "an 0x address");
+const qieName = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{0,62}(\.qie)?$/, "a QIE ID like name.qie");
 const amount = z.string().regex(/^\d{1,12}(\.\d{1,18})?$/, "a token amount like 5 or 2.5");
 const schemas = {
   create: z.object({ chainId: z.number().int().positive() }).strict(),
@@ -37,7 +38,12 @@ const schemas = {
     .strict(),
   link: z.object({ url: z.string().max(500), token: z.string().min(16).max(200) }).strict(),
   say: z.object({ text: z.string().trim().min(1).max(2000) }).strict(),
-  payee: z.object({ label: z.string().regex(/^[a-z0-9][a-z0-9 _-]{0,31}$/i, "a short name"), address: hex40, capPerTx: amount, capPerDay: amount }).strict(),
+  // a payee by address, or by QIE ID (resolved and checked both ways before anything is signed)
+  payee: z
+    .object({ label: z.string().regex(/^[a-z0-9][a-z0-9 _-]{0,31}$/i, "a short name"), address: hex40.optional(), qieId: qieName.optional(), capPerTx: amount, capPerDay: amount })
+    .strict()
+    .refine((p) => Boolean(p.address) !== Boolean(p.qieId), "give an address or a QIE ID, not both"),
+  resolve: z.object({ qieId: qieName }).strict(),
   steward: z.object({ message: z.string().trim().min(1).max(2000) }).strict(),
   quarantine: z
     .object({
@@ -157,10 +163,14 @@ export function gateway(o: GatewayOptions): Server {
       write();
       return send(res, 200, await s.say(owner, id, b.text));
     }
+    if (req.method === "POST" && sub === "resolve" && !arg) {
+      const b = await body(schemas.resolve);
+      return send(res, 200, await s.resolveQieId(owner, id, b.qieId));
+    }
     if (req.method === "POST" && sub === "payees" && !arg) {
       const b = await body(schemas.payee);
       write();
-      return send(res, 200, await s.addPayee(owner, id, { ...b, address: b.address as Address }));
+      return send(res, 200, await s.addPayee(owner, id, { label: b.label, capPerTx: b.capPerTx, capPerDay: b.capPerDay, ...(b.address ? { address: b.address as Address } : {}), ...(b.qieId ? { qieId: b.qieId } : {}) }));
     }
     if ((req.method === "DELETE" && sub === "payees" && arg) || (req.method === "POST" && sub === "removepayee" && arg)) {
       if (!/^[a-z0-9][a-z0-9 _-]{0,31}$/i.test(arg)) throw new ServiceError(400, "not a payee label");
