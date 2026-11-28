@@ -195,6 +195,15 @@ quota, and `tyrell status` and `tyrell agents list` read the deployment correctl
 file's `owner` set to the wallet and `agentId` 1. After the real handover, set those two fields in
 `deployment-1990.json` (`owner`, `agentId`) so the CLI and control use `payForAgent` for agent #1.
 
+## This account is the demo
+
+Every memory, decision and incident in this account came from the acceptance run above (the test rent
+instruction and landlord, the poisoned token, the attack set, the quarantine drill), so it is the demo, not
+the owner's working account. On the hosted service it is **archived**: its processes are stopped and the
+console does not show it, while its contracts, memories and keys stay as they are (memories are never
+deleted; `unarchive` brings it back). Its recording is the playground's [recorded run](https://tyrell-mu.vercel.app/playground/recorded).
+The owner creates a fresh account from the console for real use, so the console shows only their own activity.
+
 ## What is pending
 
 - **A paid rent payment on mainnet.** Send QUSDC to the vault,
