@@ -143,7 +143,13 @@ export function loadSession(address?: Address): Session | undefined {
   }
 }
 
-export const clearSession = () => localStorage.removeItem(SESSION);
+/** Forget the session here and on the server (the cookie). */
+export const clearSession = () => {
+  localStorage.removeItem(SESSION);
+  void fetch("/api/auth/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
+    .catch(() => undefined)
+    .finally(() => window.dispatchEvent(new Event("tyrell:session")));
+};
 
 export const errText = (e: unknown) => {
   const x = e as { code?: number; shortMessage?: string; message?: string };
@@ -152,17 +158,28 @@ export const errText = (e: unknown) => {
   return x?.shortMessage ?? x?.message ?? String(e);
 };
 
-/** Ask the wallet to sign the sign-in message, verify it here, and keep it for 24 hours. */
+/**
+ * Sign-In with Ethereum against this site's server: get a nonce, have the wallet sign the message (no
+ * transaction), and post it to /api/auth/verify, which checks it and sets the session cookie (12 hours).
+ * The copy kept in localStorage only drives the "signed in" dot; the server's cookie is what counts.
+ */
 export async function signInWith(provider: Eip1193, account: Address, chainId: number | undefined): Promise<Session> {
+  const n = await fetch("/api/auth/nonce", { cache: "no-store" });
+  const nj = (await n.json().catch(() => ({}))) as { nonce?: string; error?: string };
+  if (!n.ok || !nj.nonce) throw new Error(nj.error ?? `Sign-in is unavailable (HTTP ${n.status}).`);
   const now = new Date();
   const issuedAt = now.toISOString();
-  const expiresAt = new Date(now.getTime() + 24 * 3600 * 1000).toISOString();
-  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
-  const message = signInMessage({ host: location.host, origin: location.origin, address: account, chainId: chainId ?? 1990, nonce, issuedAt, expiresAt });
+  const expiresAt = new Date(now.getTime() + 12 * 3600 * 1000).toISOString();
+  const chain = chainId === 1983 || chainId === 1990 || chainId === 31337 ? chainId : 1990;
+  const message = signInMessage({ host: location.host, origin: location.origin, address: account, chainId: chain, nonce: nj.nonce, issuedAt, expiresAt });
   const signature = (await provider.request({ method: "personal_sign", params: [toHex(message), account] })) as Hex;
   if (!(await verifyMessage({ address: account, message, signature }))) throw new Error("The signature does not match this address.");
-  const s: Session = { address: account, chainId: chainId ?? 1990, message, signature, issuedAt, expiresAt };
+  const v = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, signature }) });
+  const vj = (await v.json().catch(() => ({}))) as { error?: string };
+  if (!v.ok) throw new Error(vj.error ?? `Sign-in failed (HTTP ${v.status}).`);
+  const s: Session = { address: account, chainId: chain, message, signature, issuedAt, expiresAt };
   localStorage.setItem(SESSION, JSON.stringify(s));
+  window.dispatchEvent(new Event("tyrell:session"));
   return s;
 }
 

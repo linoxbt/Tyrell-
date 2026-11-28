@@ -13,7 +13,8 @@ const WEB = join(__dirname, "..");
 const NEXT = join(WEB, "node_modules/.bin/next");
 
 /**
- * The env a test build and its server use: snapshot mode, and no Reown project id (no network). The default
+ * The env a test build and its server use: no live deployment, no Reown project id (no network), a test
+ * SESSION_SECRET for the console's sign-in. The default
  * build still runs Reown AppKit, as production does (NEXT_PUBLIC_WALLET_MODE=reown: browser wallets, no relay).
  */
 export function webEnv(distDir: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
@@ -21,6 +22,9 @@ export function webEnv(distDir: string, extra: Record<string, string> = {}): Nod
   delete env.TYRELL_API_URL;
   delete env.NEXT_PUBLIC_REOWN_PROJECT_ID;
   delete env.TYRELL_API_TOKEN;
+  delete env.TYRELL_OWNER_RPC_URL;
+  // the console's sign-in needs a secret on the server (a fixed one for the tests; production sets its own)
+  if (!("SESSION_SECRET" in extra)) env.SESSION_SECRET = "tyrell-web-tests-session-secret-0123456789"; // key-scan: allow (test-only value)
   if (!("NEXT_PUBLIC_WALLET_MODE" in extra)) env.NEXT_PUBLIC_WALLET_MODE = "reown";
   return env;
 }

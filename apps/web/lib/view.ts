@@ -28,6 +28,9 @@ export interface ViewDecision {
   verdict?: { decision: "ALLOW" | "BLOCK"; code: string; reasons: string[] };
   proposal?: Record<string, unknown>;
   txHash?: string;
+  /** What happened after an ALLOW: "paid", or why not (from control's outcome note). */
+  outcome?: string;
+  payError?: string;
   parents: string[];
 }
 
@@ -74,8 +77,10 @@ export const short = (h: string, n = 6) => (h.length > 2 * n + 2 ? `${h.slice(0,
 export function bodyText(m: ViewMemory): string {
   if (!m.body) return "(body unavailable)";
   try {
-    const j = JSON.parse(m.body) as { text?: string; verdict?: { decision: string; code: string }; proposal?: { recipient?: string; amount?: string } };
+    const j = JSON.parse(m.body) as { text?: string; verdict?: { decision: string; code: string }; proposal?: { recipient?: string; amount?: string }; outcomeOf?: string; status?: string; txHash?: string; payError?: string };
     if (j.verdict) return `${j.verdict.decision} ${j.verdict.code}${j.proposal?.recipient ? ` → ${short(j.proposal.recipient)}` : ""}`;
+    // control's payment outcome note for a decision
+    if (typeof j.outcomeOf === "string") return `Payment outcome: ${j.status ?? "unknown"}${j.txHash ? ` · ${short(j.txHash)}` : ""}${j.payError ? ` · ${j.payError}` : ""}`;
     if (typeof j.text === "string") return j.text;
   } catch {
     /* plain text */

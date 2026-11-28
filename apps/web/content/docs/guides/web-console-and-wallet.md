@@ -1,6 +1,6 @@
 ---
 title: Web Console and Wallet
-description: Use the Tyrell console in snapshot or live mode, connect QIE Wallet with Reown AppKit, sign in, and manage lane keys from the browser.
+description: Sign in to the Tyrell console with your owner wallet, see your deployment live, open any item's page, explore the recorded run on the playground, and manage lane keys from the browser.
 ---
 
 The web app in `apps/web` is the human's window into Tyrell. It shows what the agent remembers, where each memory came from, what was blocked and why, and lets the owner wallet act on lane keys. It never holds a key that can write memories or pay.
@@ -10,34 +10,47 @@ The web app in `apps/web` is the human's window into Tyrell. It shows what the a
 | Path | What it is |
 | --- | --- |
 | `/` | The landing page; its dashboard shows real figures from the projection |
-| [`/console`](/console) | The operator console |
+| [`/console`](/console) | The operator console: your own deployment, after you sign in with its owner wallet |
 | [`/start`](/start) | Get started: connect your owner wallet, then the setup commands |
 | [`/playground`](/playground) | Live, in-browser demonstrations of the guarantees |
+| [`/playground/recorded`](/playground/recorded) | The same console with a recorded run on QIE testnet, read-only, no sign-in |
 | `/docs` | This documentation |
 
-## Data modes
+## Signing in and data
 
-The console reads one [view document](/docs/reference/view-document) from `/api/view`:
+The console is behind **Sign-In with Ethereum**, checked by the server:
 
-| Mode | When | Source |
+1. Connect a wallet and press **Sign in**. The wallet signs one message (EIP-4361): this site's domain, a one-time nonce from `/api/auth/nonce`, QIE's chain id and an expiry. It is not a transaction and costs nothing.
+2. `/api/auth/verify` checks the domain, the nonce (kept signed in an httpOnly cookie for 10 minutes), the expiry, the chain (QIE mainnet 1990, testnet 1983, or the live deployment's own chain) and the signature, then sets a session cookie: your address and an expiry of at most 12 hours, signed with HMAC-SHA256 under `SESSION_SECRET`. The verify and sign-out calls accept only same-origin JSON.
+3. `/api/view` serves the console's data only to that session, and only if its address is the deployment's owner: the server reads `LaneRegistry.owner()` on-chain through the chain's public RPC (`TYRELL_OWNER_RPC_URL` overrides it) and caches it for a minute.
+
+| `/api/view` answers | When | The console shows |
 | --- | --- | --- |
-| Live | `TYRELL_API_URL` is set on the web server and control answers | Control's read-only API (`GET /api/view` on `127.0.0.1:7878`), proxied server-side with `TYRELL_API_TOKEN` as the bearer token |
-| Recorded | Otherwise | `apps/web/public/snapshot.json`, a recorded run |
+| 200 | Signed in as the owner, and `TYRELL_API_URL` is set and control answers | Your deployment, live |
+| 401 | Not signed in | **Sign in to open your console** |
+| 403 `not-owner` | Signed in, but another wallet owns the deployment | **This wallet does not own the deployment** |
+| 404 `no-deployment` | No `TYRELL_API_URL` on the server | **No deployment is connected to this console** |
+| 503 | No `SESSION_SECRET` on the server | **Sign-in is not set up on this server** |
 
-The response header `x-tyrell-source` is `live` or `snapshot`. On a recording the console says **Recorded demo · read-only** above the tabs, reads the document once and does not poll. In live mode it refreshes every 15 seconds while the tab is visible, pauses when you switch away, and refreshes again when you come back.
+The data is control's read-only API (`GET /api/view` on `127.0.0.1:7878`), proxied server-side with `TYRELL_API_TOKEN` as the bearer token. There is no demo fallback: the recorded run is on the playground. The console refreshes every 15 seconds while the tab is visible, pauses when you switch away, and refreshes again when you come back. The header shows the signed-in address and **Sign out**; disconnecting the wallet signs out too.
 
 ```sh
-# live, on the machine that runs control (control writes its token to TYRELL_HOME/api-token)
-TYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=$(cat ~/.tyrell/api-token) pnpm web:dev
-
-# write a new recording from a running control process (memory contents left out)
-pnpm tyrell snapshot --out apps/web/public/snapshot.json
-# keep the memory bodies, for demo data you mean to publish
-pnpm tyrell snapshot --out apps/web/public/snapshot.json --include-bodies
+# on the machine that runs control (control writes its token to TYRELL_HOME/api-token)
+TYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=$(cat ~/.tyrell/api-token) \
+  SESSION_SECRET=$(openssl rand -hex 32) pnpm web:dev   # then sign in at http://localhost:3000/console
 ```
 
 > [!IMPORTANT]
-> The browser never talks to control directly; the Next.js server proxies it. Control's view API answers only with its bearer token and only to a loopback `Host` (`127.0.0.1`, `localhost` or `[::1]`), so a hosted console reaches it through a tunnel: either list the tunnel's host name in `TYRELL_API_HOSTS`, or have the tunnel rewrite `Host` to `127.0.0.1`. The view contains decrypted memory bodies: expose it only for demo data. The hosted demo serves a recording.
+> The browser never talks to control directly; the Next.js server proxies it, and only for the owner's session. Control's view API answers only with its bearer token and only to a loopback `Host` (`127.0.0.1`, `localhost` or `[::1]`), so a hosted console reaches it through a tunnel: either list the tunnel's host name in `TYRELL_API_HOSTS`, or have the tunnel rewrite `Host` to `127.0.0.1`. The view contains decrypted memory bodies.
+
+### The recorded run
+
+[`/playground/recorded`](/playground/recorded) is the same console, read-only and without sign-in, fed from the static file `apps/web/public/snapshot.json`: a run of every process on QIE testnet (see `docs/TESTNET.md`). It says **Recorded run on QIE testnet · read-only** above the tabs. To record a new one from a running control process:
+
+```sh
+pnpm tyrell snapshot --out apps/web/public/snapshot.json                    # memory contents left out
+pnpm tyrell snapshot --out apps/web/public/snapshot.json --include-bodies   # for demo data you mean to publish
+```
 
 ## Console tabs
 
@@ -51,19 +64,36 @@ pnpm tyrell snapshot --out apps/web/public/snapshot.json --include-bodies
 | Incidents | Sentinel incidents with score, rules, source and, when the AI judge ran, its category, confidence and reason. Each opens its own page |
 | Account | Your wallet, your role on this deployment, the four lane keys, and add, replace and revoke for the owner |
 
-Click any memory to open its detail (it scrolls into view): id, class and why, lane, kind, block, verification result, seeds, signer, CID and body. Memories, timeline rows and incidents can be opened from the keyboard too (Tab, then Enter or Space).
+Every item opens its own page, kept in the address so links and the browser's back button work, and **← All …** returns to its list:
+
+| Click | Opens |
+| --- | --- |
+| A stat card | Its list: memories (Timeline), decisions, incidents, or the blocked payments only |
+| The policy trace, a decision, **See details →** | The decision: verdict, amount and recipient (explorer link), label and whether it is a registered payee, outcome and transaction, the R0–R5 trace with the reasons, what the agent said, everything the model had read (each one opens), and the decision record |
+| A memory (recent memories, timeline rows, anything a page lists) | The memory: what it says (or that its text stays on the owner's machine), what it was built from and what was built from it, its quarantine seeds, the payment decisions that read it, and its record (class, lane, block, signer, content id, verification, sources) |
+| A payee | The payee: address, token, caps, status, the payments to it, and any proposals that used its label for another address |
+| A quarantine seed | The seed: type, value, status, the incident it came from, the memories it covers and the decisions they reach, and **See blast radius →** |
+| A node in the lineage graph or blast radius | A short panel under the graph, with **Open details →** |
+
+Everything can be reached from the keyboard too (Tab, then Enter or Space).
 
 ### Links into the console
 
 | Link | Opens |
 | --- | --- |
-| `/console?incident=<memory id>` | That incident's own page |
+| `/console?incident=<memory id>` | That incident's page |
+| `/console?decision=<memory id>` | That decision's page |
+| `/console?memory=<memory id>` | That memory's page |
+| `/console?payee=<payee id or label>` | That payee's page |
+| `/console?seed=<seedId>` | That quarantine seed's page |
 | `/console?tab=blast&seed=<seedId>` | The blast radius of that seed, as printed by `tyrell blast <seedId>` |
-| `/console?tab=<tab>` | A tab: `overview`, `graph`, `blast`, `decisions`, `timeline`, `incidents` or `account` |
+| `/console?tab=<tab>` | A tab: `overview`, `graph`, `blast`, `decisions`, `timeline`, `incidents` or `account` (`&filter=blocked` on `decisions`) |
+
+The same links work on `/playground/recorded`.
 
 ### Incident pages
 
-Clicking an incident (**See details →**) opens its own page at `/console?incident=<memory id>`, so the browser's back button returns to the list. It shows the score and level; the source with an explorer link; what arrived (the memory body, when the recording keeps it); why the alarm went off (each rule that matched and its points); the AI judge's verdict, if it ran; the quarantine seeds that cover it, with a link to their blast radius, or the `tyrell quarantine --source` command to seed one; the payments it touched; and the memory record. **← All incidents** always returns to the list, even when the page was opened from a link.
+Clicking an incident (**See details →**) opens its own page at `/console?incident=<memory id>`. It shows the score and level; the source with an explorer link; what arrived (the memory body, when the recording keeps it); why the alarm went off (each rule that matched and its points); the AI judge's verdict, if it ran; the quarantine seeds that cover it, with a link to their blast radius, or the `tyrell quarantine --source` command to seed one; the payments it touched (each opens); and the memory record, which links to the memory's own page. **← All incidents** always returns to the list, even when the page was opened from a link.
 
 ## Connecting a wallet
 
@@ -104,7 +134,7 @@ Issued At: …
 Expiration Time: …
 ```
 
-The page asks the wallet to sign it (`personal_sign`), verifies the signature locally against your address, and keeps the session in the browser's local storage for 24 hours. Nothing is sent to a server.
+The nonce comes from the server (`/api/auth/nonce`). The page asks the wallet to sign the message (`personal_sign`), and the server checks it (`/api/auth/verify`) and sets the session cookie, valid for 12 hours (see [Signing in and data](#signing-in-and-data)). The session cookie is httpOnly: page scripts cannot read it. **Sign out**, or disconnecting the wallet, clears it.
 
 ### Networks
 
@@ -121,7 +151,7 @@ The Account tab reads the deployment the console is showing:
 
 Reads go through your wallet when it is on the deployment's chain, and through a public QIE RPC otherwise. Your role is **Owner** if your address is the registry's owner, a lane key if it is bound to a lane, and **Viewer** otherwise; until the registry has been read it shows as unknown.
 
-If the console is showing a run recorded on a local test chain (chain 31337, as the hosted demo does), there is no public RPC to read it from. The tab says so in plain words: the recording only exists on the computer that made it, so there are no keys to manage here. To manage your own keys, run the console next to your Tyrell deployment on QIE with `TYRELL_API_URL` (see [Data modes](#data-modes)). The page never offers to add or switch your wallet to a local chain.
+If the deployment is on a local test chain (chain 31337), there is no public RPC to read it from. The tab says so in plain words, and the keys are managed from the CLI on that machine (`pnpm tyrell revoke`). The page never offers to add or switch your wallet to a local chain. On the recorded run (QIE testnet) the tab reads the real keys through QIE's public RPC.
 
 ### Adding, replacing and revoking lane keys
 

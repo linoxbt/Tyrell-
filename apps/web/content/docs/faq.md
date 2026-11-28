@@ -29,7 +29,7 @@ No. The policy engine pays only payees registered with a user-lane signature, an
 
 ### What if the vault signer key leaks?
 
-It can only pay payees you registered, within per-payee and vault-wide daily caps. The worst case is one day's capped spend to legitimate payees, never to an attacker. `tyrell drill signer-leak` demonstrates the vault reverting an unauthorised payment.
+It can only pay payees you registered, within per-payee and vault-wide daily caps. The worst case is two days' capped spend (caps reset at UTC midnight, so one day's just before it and the next day's just after) to legitimate payees, never to an attacker. `tyrell drill signer-leak` demonstrates the vault reverting an unauthorised payment.
 
 ### What is the most I can lose in a day?
 
@@ -93,7 +93,7 @@ No. It sees only incoming on-chain text: token names and symbols, and NFT metada
 
 ### Does the hosted console connect to my agent?
 
-No. The hosted demo serves a recorded snapshot. To see your own agent live, run the web app next to control with `TYRELL_API_URL=http://127.0.0.1:7878`.
+Only if its operator points it at one. The console shows a deployment live to that deployment's owner, after Sign-In with Ethereum; anyone else sees a sign-in page. To see your own agent, run the web app next to control with `TYRELL_API_URL=http://127.0.0.1:7878`, `TYRELL_API_TOKEN` and a `SESSION_SECRET`, and sign in with your owner wallet. The recorded run is on the [playground](/playground/recorded).
 
 ### Why connect a wallet to the console?
 

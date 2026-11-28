@@ -6,7 +6,7 @@ import { Nav } from "@/components/argus/Nav";
 import { Footer } from "@/components/argus/Sections";
 import { Check, Icon, Pill, REPO } from "@/components/argus/ui";
 import { ConnectButton } from "@/components/wallet/Wallet";
-import { useView } from "@/lib/useView";
+import { useRecording } from "@/lib/useView";
 import { QIE_WALLET_RDNS, QIE_WALLET_URL, chainName, useWallet } from "@/lib/wallet";
 
 type State = "done" | "todo" | "now";
@@ -63,7 +63,7 @@ function Step({ n, state, title, children, action }: { n: number; state: State; 
 }
 
 export default function Start() {
-  const { view } = useView(60_000);
+  const { view } = useRecording();
   const w = useWallet();
   const hasWallet = w.wallets.length > 0;
   const hasQie = w.wallets.some((x) => x.rdns === QIE_WALLET_RDNS);
@@ -205,8 +205,8 @@ export default function Start() {
                 <Code>{`pnpm tyrell payee add --label landlord --qie-id landlord.qie --cap 5 --daily 5\nexport LLM_BASE_URL=... LLM_API_KEY=... LLM_MODEL=...   # any OpenAI-compatible model\npnpm tyrell steward "pay this month's rent"`}</Code>
               </Step>
               <Step n={9} state="todo" title="Watch it here">
-                Point the console at your machine to see memories, decisions, incidents and blast radius live. Quarantine and key revocation stay one command away.
-                <Code>{`# control serves a read-only view on 127.0.0.1:7878\nTYRELL_API_URL=http://127.0.0.1:7878 pnpm web:dev   # then open http://localhost:3000/console`}</Code>
+                Point the console at your machine and sign in with your owner wallet to see memories, decisions, incidents and blast radius live. Quarantine and key revocation stay one command away.
+                <Code>{`# control serves a read-only view on 127.0.0.1:7878 (token in ~/.tyrell/api-token)\nTYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=$(cat ~/.tyrell/api-token) \\\n  SESSION_SECRET=$(openssl rand -hex 32) pnpm web:dev   # then open http://localhost:3000/console`}</Code>
               </Step>
             </ol>
 
@@ -214,11 +214,11 @@ export default function Start() {
               <div>
                 <div className="text-[17px] font-medium">Just looking?</div>
                 <p className="mt-1 text-sm text-mist">
-                  The console shows a recorded demo run{view ? ` (${view.memories.length} memories, ${view.decisions.length} decisions)` : ""}: a poisoned token, a refused payment and a quarantine.
+                  The playground has a recorded run on QIE testnet{view ? ` (${view.memories.length} memories, ${view.decisions.length} decisions)` : ""}: a poisoned token, a quarantine and the blast radius, in the same console.
                 </p>
               </div>
-              <Link href="/console" className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-5 py-3 text-center text-[15px] transition-colors hover:bg-brand-deep sm:ml-auto">
-                Open the console
+              <Link href="/playground/recorded" className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-5 py-3 text-center text-[15px] transition-colors hover:bg-brand-deep sm:ml-auto">
+                Explore the recorded run
               </Link>
             </div>
           </div>

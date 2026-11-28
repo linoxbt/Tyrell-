@@ -3,7 +3,7 @@ title: View Document
 description: The JSON document control serves to the web console and writes as a snapshot, field by field.
 ---
 
-The view document is everything the web console needs, in one JSON document. Control builds it from the current projection and serves it read-only at `GET http://127.0.0.1:7878/api/view` (`TYRELL_API_PORT` changes the port), to requests carrying its bearer token. `tyrell snapshot --out <file>` writes the same document to a file, which is how the hosted demo runs; by default the snapshot leaves memory contents out (see [Snapshots](#snapshots)). The web app serves it at `/api/view`, from control when `TYRELL_API_URL` is set and from `public/snapshot.json` otherwise.
+The view document is everything the web console needs, in one JSON document. Control builds it from the current projection and serves it read-only at `GET http://127.0.0.1:7878/api/view` (`TYRELL_API_PORT` changes the port), to requests carrying its bearer token. `tyrell snapshot --out <file>` writes the same document to a file, which is how the hosted demo runs; by default the snapshot leaves memory contents out (see [Snapshots](#snapshots)). The web app serves it at `/api/view`, from control (`TYRELL_API_URL`), and only to the signed-in owner of the deployment; the recorded run is the static file `public/snapshot.json`, shown at `/playground/recorded`.
 
 The source of truth is `ViewDocument` in `apps/control/src/view.ts`.
 
@@ -132,7 +132,7 @@ The incident records the ingest worker sent to control, unchanged. See [AI senti
 
 ## Security
 
-The API is bound to `127.0.0.1` and accepts only `GET /api/view` with `Authorization: Bearer <token>` (the token is `TYRELL_API_TOKEN` or `TYRELL_HOME/api-token`); a missing or wrong token gets 401 and any other path 404. It also refuses any `Host` header but `127.0.0.1`, `localhost` or `[::1]` (421), so a web page that rebinds its own domain to your machine cannot read it. It returns 503 until control has built its first projection. The web server proxies it with a 10-second timeout, sending `TYRELL_API_TOKEN` as the bearer token; if control does not answer, the web app falls back to the snapshot. The browser never talks to control.
+The API is bound to `127.0.0.1` and accepts only `GET /api/view` with `Authorization: Bearer <token>` (the token is `TYRELL_API_TOKEN` or `TYRELL_HOME/api-token`); a missing or wrong token gets 401 and any other path 404. It also refuses any `Host` header but `127.0.0.1`, `localhost` or `[::1]` (421), so a web page that rebinds its own domain to your machine cannot read it. It returns 503 until control has built its first projection. The web server proxies it with a 10-second timeout, sending `TYRELL_API_TOKEN` as the bearer token; if control does not answer, the console says so (502); there is no fallback to the recording. The browser never talks to control.
 
 > [!WARNING]
 > The document contains decrypted memory bodies. Serve it only to people who may read the agent's memory. The hosted demo's snapshot comes from a demo run with no real data, written with `--include-bodies` on purpose.

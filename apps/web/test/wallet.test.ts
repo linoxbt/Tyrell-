@@ -17,8 +17,9 @@ import { ensureBuild, webEnv } from "./nextBuild";
  * A fresh anvil chain gets the same contract addresses as the local-chain recording in
  * test/fixtures/snapshot-local.json, which the console reads through its live mode (TYRELL_API_URL, a
  * stand-in for control's view API), and a test wallet announced over EIP-6963 as QIE Wallet forwards
- * every request to anvil's unlocked owner account. (The site's own recording, public/snapshot.json,
- * comes from QIE testnet.)
+ * every request to anvil's unlocked owner account. The console is behind Sign-In with Ethereum and checks
+ * LaneRegistry.owner() through TYRELL_OWNER_RPC_URL, here a relay to whichever anvil chain the current mode
+ * runs. (The site's own recording, public/snapshot.json, comes from QIE testnet and lives on the playground.)
  */
 
 const WEB = join(__dirname, "..");
@@ -34,6 +35,10 @@ const servers: ChildProcess[] = [];
 const urls: Partial<Record<Mode, string>> = {};
 let viewApi: Server | undefined;
 let viewUrl = "";
+let rpcRelay: Server | undefined;
+let rpcUrl = "";
+/** Where the relay forwards: the current mode's anvil. */
+let chainUrl = "";
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -49,11 +54,11 @@ async function serve(mode: Mode): Promise<string> {
   const env = webEnv(distDir, extra);
   await ensureBuild(distDir, env);
   const port = await freePort();
-  servers.push(spawn(NEXT, ["start", "-p", String(port), "-H", "127.0.0.1"], { cwd: WEB, env: { ...env, TYRELL_API_URL: viewUrl }, stdio: "ignore" }));
+  servers.push(spawn(NEXT, ["start", "-p", String(port), "-H", "127.0.0.1"], { cwd: WEB, env: { ...env, TYRELL_API_URL: viewUrl, TYRELL_OWNER_RPC_URL: rpcUrl }, stdio: "ignore" }));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 200; i++) {
     try {
-      if ((await fetch(`${url}/api/view`)).ok) break;
+      if ((await fetch(`${url}/api/auth/session`)).status) break;
     } catch {
       /* starting */
     }
@@ -68,6 +73,18 @@ beforeAll(async () => {
   viewApi = createHttpServer((req, res) => (req.url === "/api/view" ? res.writeHead(200, { "content-type": "application/json" }).end(doc) : res.writeHead(404).end()));
   await new Promise<void>((r) => viewApi!.listen(0, "127.0.0.1", () => r()));
   viewUrl = `http://127.0.0.1:${(viewApi.address() as { port: number }).port}`;
+  // the owner check's chain RPC: relays to the anvil chain of the mode under test
+  rpcRelay = createHttpServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      void fetch(chainUrl, { method: "POST", headers: { "content-type": "application/json" }, body })
+        .then(async (r) => res.writeHead(r.status, { "content-type": "application/json" }).end(await r.text()))
+        .catch(() => res.writeHead(502).end());
+    });
+  });
+  await new Promise<void>((r) => rpcRelay!.listen(0, "127.0.0.1", () => r()));
+  rpcUrl = `http://127.0.0.1:${(rpcRelay.address() as { port: number }).port}`;
   urls.injected = await serve("injected");
   urls.reown = await serve("reown");
 }, 600_000);
@@ -75,6 +92,7 @@ beforeAll(async () => {
 afterAll(() => {
   servers.forEach((s) => s.kill("SIGTERM"));
   viewApi?.close();
+  rpcRelay?.close();
 });
 
 /** Injected before any page script: an EIP-1193 wallet that relays to anvil through the test process. */
@@ -128,19 +146,20 @@ describe.each(Object.keys(MODES) as Mode[])("wallet login and owner actions (%s)
   let lab: Chainlab;
   beforeAll(async () => {
     lab = await startChainlab();
+    chainUrl = lab.url;
   }, 120_000);
   afterAll(() => lab?.stop());
 
-  it("before a wallet connects, the Account tab on a local-chain recording explains itself and never offers that chain", async () => {
+  it("before signing in, the console shows only the sign-in gate", async () => {
     const { chromium } = await import("playwright");
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       await page.goto(`${urls[mode]!}/console`);
-      await page.getByRole("button", { name: "Account" }).click();
-      await page.getByText(/recorded on a local test chain/).waitFor();
-      expect(await page.getByText(/Switch wallet to/).count()).toBe(0);
-      expect(await page.getByText("Connect a wallet to see the keys.").count()).toBe(0);
+      await page.getByText("Sign in to open your console").waitFor();
+      await page.getByRole("button", { name: "Connect wallet" }).last().waitFor();
+      expect(await page.getByText("Verified memories").count()).toBe(0);
+      expect((await fetch(`${urls[mode]!}/api/view`)).status).toBe(401);
     } finally {
       await browser.close();
     }
@@ -176,13 +195,17 @@ describe.each(Object.keys(MODES) as Mode[])("wallet login and owner actions (%s)
       await sheet.getByRole("button", { name: "Sign in with your wallet" }).click();
       await sheet.getByText("Signed in", { exact: true }).waitFor({ timeout: 15_000 });
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem("tyrell.wallet.session") ?? "{}").address)).toBe(owner);
+      // the server checked the signature and set the session cookie
+      expect(await page.evaluate(() => fetch("/api/auth/session").then((r) => r.json()))).toMatchObject({ address: owner });
       await page.keyboard.press("Escape");
       await page.getByText(`Signed in as ${owner}.`).waitFor();
       expect(await page.locator("pre", { hasText: "--owner" }).innerText()).toContain(`--owner ${owner}`);
 
-      // the console's Account tab: owner role, the four lane keys, and a revoke
+      // the console, signed in as the deployment's owner: the live view, then the Account tab with the owner
+      // role, the four lane keys, and a revoke
       await page.goto(`${url}/console`, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "Account" }).click();
+      await page.getByText("Verified memories").waitFor({ timeout: 20_000 });
+      await page.getByRole("button", { name: "Account", exact: true }).click();
       await page.getByText("Role here:").waitFor({ timeout: 20_000 });
       // a local test chain is never offered to the wallet; this wallet is already on it
       expect(await page.getByRole("button", { name: /Switch wallet to Local chain/ }).count()).toBe(0);

@@ -23,9 +23,15 @@ export function Playground() {
           <p className="t-lead mx-auto mt-4 max-w-[640px] text-body">
             Run the same attack on two AI agents that pay your rent. One uses an ordinary wallet. The other is protected by Tyrell. It takes a minute, and there is nothing to install.
           </p>
-          <a href="#demo" className="mt-7 inline-flex rounded-xl bg-brand px-6 py-3 text-[16px] font-medium text-white transition-colors hover:bg-brand-deep">
-            Start the demo ↓
-          </a>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <a href="#demo" className="inline-flex rounded-xl bg-brand px-6 py-3 text-[16px] font-medium text-white transition-colors hover:bg-brand-deep">
+              Start the demo ↓
+            </a>
+            <Link href="/playground/recorded" className="inline-flex rounded-xl border border-line bg-white px-6 py-3 text-[16px] font-medium text-ink transition-colors hover:bg-paper">
+              Explore a recorded run →
+            </Link>
+          </div>
+          <p className="mt-3 text-[13px] text-muted">The recorded run is the console with real data from QIE testnet: every memory, decision and quarantine opens its own page.</p>
         </div>
       </section>
 
@@ -50,8 +56,8 @@ export function Playground() {
               playground docs
             </Link>{" "}
             and the{" "}
-            <Link href="/console" className="text-brand hover:underline">
-              console
+            <Link href="/playground/recorded" className="text-brand hover:underline">
+              recorded run
             </Link>
             .
           </p>

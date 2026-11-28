@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Install Tyrell, run the test suites, and open the web console against the recorded demo or your own control process.
+description: Install Tyrell, run the test suites, explore the recorded run, and sign in to the web console against your own control process.
 ---
 
 This page gets the repository running on your machine and shows you the system working end to end on a local chain. To deploy to QIE, continue with [Deploy on QIE](/docs/guides/deploy-on-qie) afterwards.
@@ -47,10 +47,10 @@ The TypeScript suite starts its own anvil chains, deploys the contracts from the
 pnpm web:dev
 ```
 
-Open `http://localhost:3000`. Without a live control process the web app serves `apps/web/public/snapshot.json`, a recorded run with a poisoned token, a blocked payment and an active quarantine. The [console](/console) shows its memories, lineage graph, blast radius per seed, decisions and incidents.
+Open `http://localhost:3000/playground/recorded` for a recorded run on QIE testnet (`apps/web/public/snapshot.json`): a poisoned token, the AI judge, a quarantine and its blast radius, in the same console, with every item on its own page.
 
 > [!NOTE]
-> The hosted demo at `tyrell-mu.vercel.app` runs in this read-only mode and says **Recorded demo · read-only** above the tabs. The processes that hold keys never run on the web host. For live data, run the console next to control with `TYRELL_API_URL` and `TYRELL_API_TOKEN` (see [Web console and wallet](/docs/guides/web-console-and-wallet#data-modes)).
+> The [console](/console) itself shows your own deployment, live, after you sign in with its owner wallet. Run the web app next to control with `TYRELL_API_URL`, `TYRELL_API_TOKEN` and a `SESSION_SECRET` (see [Web console and wallet](/docs/guides/web-console-and-wallet#signing-in-and-data)). The processes that hold keys never run on the web host.
 
 ## Try it on QIE Testnet
 

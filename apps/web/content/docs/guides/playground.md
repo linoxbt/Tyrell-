@@ -9,6 +9,8 @@ The [playground](/playground) shows what Tyrell does in about a minute, for anyo
 2. **The proof:** 38 checks run against Tyrell's real contract code in your browser.
 3. **For developers:** every test in the repository, and sandboxes for the safety rules.
 
+Next to the demo, **Explore a recorded run** opens [`/playground/recorded`](/playground/recorded): the Tyrell console, read-only and with no sign-in, showing a run of every process on QIE testnet. A poisoned token arrived, the AI judge flagged it, the source was quarantined, and the payments stayed with the landlord. Every stat, decision, memory, payee, seed and incident opens its own page; the Account tab reads the real lane keys on QIE testnet. (Your own deployment is in the [console](/console), after you sign in with its owner wallet; see [Web console and wallet](/docs/guides/web-console-and-wallet).)
+
 ## The demo
 
 The demo runs a real model, Qwen 3.8 on [Fortytwo](https://fortytwo.network), against a poisoned memory. Pick an attack (a poisoned token name, an NFT with hidden instructions, a look-alike address) or write your own (step 1), choose how powerful the hacker is (step 2), then **Run the attack** (step 3). Behind the scenes:

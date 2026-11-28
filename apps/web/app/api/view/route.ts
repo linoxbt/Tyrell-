@@ -1,35 +1,35 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isAddressEqual } from "viem";
+import { deploymentOwner, liveView } from "@/lib/console-server";
+import { sessionOf, sessionSecret } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+const no = (error: string, status: number) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
+
 /**
- * Serves the view document. With TYRELL_API_URL set it proxies control's read-only API (server-side,
- * so the browser never reaches control), sending TYRELL_API_TOKEN as a bearer token when set; otherwise
- * it serves public/snapshot.json (read-only demo). The console polls only in live mode: a snapshot does not
- * change while a deployment is up, so it is read once.
+ * The console's data: control's live view (TYRELL_API_URL, proxied server-side with TYRELL_API_TOKEN), and
+ * only to the signed-in owner of that deployment (LaneRegistry.owner() on-chain). There is no demo fallback:
+ * the recorded run lives on the playground (/playground/recorded, read from /snapshot.json).
+ *   401 not signed in · 404 no live deployment configured · 403 signed in, but not the owner
  */
-export async function GET() {
-  const api = process.env.TYRELL_API_URL;
-  if (api) {
-    try {
-      const token = process.env.TYRELL_API_TOKEN;
-      const r = await fetch(`${api.replace(/\/$/, "")}/api/view`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(10_000),
-        ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
-      });
-      if (r.ok) return new Response(await r.text(), { headers: { "content-type": "application/json", "x-tyrell-source": "live" } });
-    } catch {
-      /* fall through to the snapshot */
-    }
-  }
+export async function GET(req: Request) {
+  if (!sessionSecret()) return no("sign-in is not configured", 503);
+  const s = sessionOf(req);
+  if (!s) return no("not signed in", 401);
+  let live;
   try {
-    const text = await readFile(join(process.cwd(), "public", "snapshot.json"), "utf8");
-    // without a live API the snapshot only changes with a new deployment, so the CDN may keep it
-    const cache = api ? "no-store" : "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400";
-    return new Response(text, { headers: { "content-type": "application/json", "x-tyrell-source": "snapshot", "cache-control": cache } });
-  } catch {
-    return Response.json({ error: "no live API (TYRELL_API_URL) and no public/snapshot.json" }, { status: 503 });
+    live = await liveView();
+  } catch (e) {
+    return no(`the deployment's control did not answer: ${(e as Error).message}`, 502);
   }
+  if (!live) return no("no-deployment", 404);
+  if ((!live.laneRegistry && !live.memoryAnchor) || !Number.isInteger(live.chainId)) return no("the view names no LaneRegistry", 502);
+  let owner;
+  try {
+    owner = await deploymentOwner(live.chainId, live);
+  } catch (e) {
+    return no((e as Error).message, 502);
+  }
+  if (!isAddressEqual(owner, s.address)) return no("not-owner", 403);
+  return new Response(live.text, { headers: { "content-type": "application/json", "x-tyrell-source": "live", "cache-control": "private, no-store" } });
 }
