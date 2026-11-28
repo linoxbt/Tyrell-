@@ -627,8 +627,8 @@ function IncidentDetail({ view, id, byId, open, onSeed }: { view: ViewDocument; 
             {i.rules.map((r) => (
               <li key={r} className="flex gap-3">
                 <span className="mono w-24 shrink-0 rounded-md bg-paper px-2 py-0.5 text-center text-xs text-body">{r}</span>
-                <span className="min-w-0 flex-1 text-body">{RULE_TEXT[r] ?? "A sentinel rule matched."}</span>
-                <span className="mono shrink-0 text-xs text-muted">+{RULE_POINTS[r] ?? "?"}</span>
+                <span className="min-w-0 flex-1 text-body">{r.startsWith("ai:") ? `The AI judge flagged it as ${r.slice(3).replace(/_/g, " ")}.` : (RULE_TEXT[r] ?? "A sentinel rule matched.")}</span>
+                <span className="mono shrink-0 text-xs text-muted">{r.startsWith("ai:") ? "AI" : RULE_POINTS[r] !== undefined ? `+${RULE_POINTS[r]}` : ""}</span>
               </li>
             ))}
           </ul>
