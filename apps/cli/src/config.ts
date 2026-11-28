@@ -43,6 +43,10 @@ export const paths = () => {
     db: process.env.TYRELL_DB ?? join(h, "projection.sqlite"),
     socket: join(h, "control.sock"),
     signerSocket: join(h, "signer.sock"),
+    /** The signer's write-ahead record of what it broadcast (H1). */
+    signerJournal: join(h, "signer-journal.json"),
+    /** Control's accepted IPC request nonces, kept until they expire (M1). */
+    ipcNonces: join(h, "ipc-nonces.json"),
     apiToken: join(h, "api-token"),
     blobs: join(h, "blobs"),
   };
@@ -138,9 +142,10 @@ const readable = (p: string) => {
 export function checkKeyIsolation(proc: ProcessName): string[] {
   const own = new Set<Role>(PROCESS_KEYS[proc]);
   for (const r of own) if (existsSync(paths().key(r))) assertPrivate(paths().key(r), "key file");
+  // a pending rotation's key (keys/<role>.next.json) counts as that role's key too (L7)
+  const nextKey = (r: Role) => join(paths().keys, `${r}.next.json`);
   const foreign = ROLES.filter((r) => !own.has(r))
-    .filter((r) => readable(paths().key(r)) && readable(passphraseFile(r).file))
-    .map((r) => paths().key(r));
+    .flatMap((r) => [paths().key(r), nextKey(r)].filter((f) => readable(f) && readable(passphraseFile(r).file)));
   const net = networkOf();
   const strict = process.env.TYRELL_STRICT_KEYS === "1" || (net !== "local" && net !== undefined && !insecureShared());
   if (foreign.length && strict) {

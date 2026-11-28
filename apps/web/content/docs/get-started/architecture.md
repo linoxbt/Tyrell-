@@ -51,30 +51,32 @@ Each role's key has its own passphrase (`TYRELL_HOME/pass.d/<role>`), and each k
 
 ## Inter-process communication
 
-Processes talk over Unix domain sockets in `TYRELL_HOME` (mode 600, or `TYRELL_SOCKET_MODE`, for example `660` with a shared group when each process has its own OS user), using newline-delimited JSON validated with strict schemas:
+Processes talk over Unix domain sockets in `TYRELL_HOME` (mode 600, or `TYRELL_SOCKET_MODE` for `control.sock` and `TYRELL_SIGNER_SOCKET_MODE` for `signer.sock`, for example `660` with a shared group when each process has its own OS user), using newline-delimited JSON validated with strict schemas:
 
 | Socket | Server | Requests |
 | --- | --- | --- |
 | `control.sock` | Control | `submit`, `submitBatch`, `status`, `recall`, `show`, `refresh`, `propose`, `incident`, `incidents`, `quarantine`, `blast`, `view`, `ledger`, `digest` |
-| `signer.sock` | Signer | One pay request: `payeeId`, `token`, `amount`, `decisionId`, `deadline` (and `agentId` on an agents-network deployment), with `controlSig` |
+| `signer.sock` | Signer | A pay request: `payeeId`, `token`, `amount`, `decisionId`, `deadline` (and `agentId` on an agents-network deployment), with `controlSig`; or `status` for a decision id (what the signer did with it) |
 
-Socket permissions say who can connect; signatures say who is asking. The requests that make control act are signed by the caller's lane key, with a fresh nonce and an expiry two minutes ahead, and control refuses unsigned, wrongly signed, replayed or expired ones:
+Socket permissions say who can connect; signatures say who is asking. The requests that make control act, and the reads that return decrypted or hostile content or cost a full-history read, are signed by the caller's lane key, with a fresh nonce and an expiry two minutes ahead. Control refuses unsigned, wrongly signed, replayed or expired ones. A nonce is reserved before anything is checked, so concurrent copies of one request cannot all pass, and accepted nonces are kept in `TYRELL_HOME/ipc-nonces.json` (0600) until they expire, so a restart reopens no replay window. Payment decisions run one at a time:
 
 | Request | Must be signed by |
 | --- | --- |
 | `propose` (a payment proposal) | The agent key (Steward) |
 | `incident` | The wallet key (ingest) |
-| `quarantine` (not a preview) | The user key; the wallet key may only seed a source (the sentinel's automatic blocklist quarantine) |
+| `quarantine` (not a preview) | The user key; the wallet key may only seed an **address** (the sentinel's automatic blocklist quarantine), never a payee's address, the vault, the token or a Tyrell contract, and its seeds never suspend a payee |
+| `recall` | The agent key, for its turn |
+| `view`, `incidents`, `show --forensic`, `digest` | The user key (`digest` also runs one at a time, at most once every 5 seconds) |
 
-Control also remembers every memory it served to a Steward turn through `recall` and adds them to that turn's payment decision, so a proposal cannot leave out what the model read.
+Control also remembers every memory it served to a Steward turn through `recall` and adds them to that turn's payment decision, so a proposal cannot leave out what the model read. Steward asks for no more rows than it will show, so what control records as served is exactly what the model saw.
 
-The signer accepts a request only if `controlSig` recovers (EIP-191) to the active control lane key, its deadline (60 seconds) has not passed, the decision id has not been paid before, and the exact `pay` call simulates cleanly right now. It returns the transaction hash as soon as it broadcasts, and control waits for the receipt.
+The signer accepts a request only if `controlSig` recovers (EIP-191) to the active control lane key, a control-lane decision record with that id, signed by the same key, is already anchored on `MemoryAnchor` (so a stolen control key alone cannot pay without a record), its deadline (60 seconds) has not passed, the decision id has not been used before, and the exact call simulates cleanly right now. It signs the transaction locally, checks the deadline once more, writes it to its journal (`TYRELL_HOME/signer-journal.json`, 0600) and only then broadcasts it, once, without retries. It returns the transaction hash and nonce, and control waits for the receipt. A refusal before anything is broadcast starts with `NOT_SENT`; a broadcast whose answer is unclear starts with `SENT_UNCERTAIN` and carries the hash and nonce.
 
 ### Paying
 
 Control writes a payment decision to the chain **before** it asks the signer to pay: the decision record (control lane, parents = everything the turn read) uses the same id the vault will see, and if it cannot be recorded, nothing is paid. A turn that read more than 64 memories, more than a record can cite, is blocked. After the payment, control records the outcome (`paid`, `failed` or `unknown`) as a second control-lane note whose parent is the decision.
 
-If the signer's answer is lost, control reads the chain (`decisionUsed` and the vault's `Paid` events) until shortly after the request's deadline (the signer never broadcasts after it), and records what happened. While an allowed decision has no settled outcome, new payments to the same payee are blocked, so a lost answer can never become a second payment. Decision records are accepted only from the control lane: anything else claiming to be a decision is `unverified` (`DECISION_NOT_CONTROL`).
+Only a `NOT_SENT` refusal, or a request that never reached the signer, is recorded as `failed` straight away. Any other error may have broadcast something, so control settles it from the chain, reading on **both** endpoints: `paid` once the vault used the decision; `failed` once the known transaction reverted, once the signer's nonce for it was used by another transaction while the decision stayed unused, or once the deadline has passed and the signer's journal says it never sent it; otherwise `unknown`. An `unknown` outcome is never final: a reconciler in control (every 30 seconds) settles it later and writes the final note, and until then new payments to that payee are blocked, with no time limit, so a lost answer can never become a second payment. The signer bounds inclusion too: a payment still unmined a minute after its deadline is replaced by a 0-value transaction with the same nonce, so it can never mine late. Decision records are accepted only from the control lane: anything else claiming to be a decision is `unverified` (`DECISION_NOT_CONTROL`).
 
 Control also serves a read-only HTTP API for the web console: `GET /api/view` on `127.0.0.1:7878` (`TYRELL_API_PORT`), bound to loopback only. It has no write endpoints, requires a bearer token (`TYRELL_HOME/api-token`), and refuses any `Host` header but `127.0.0.1`, `localhost` or `[::1]`, so a web page that rebinds its domain to your machine cannot read it.
 
@@ -111,7 +113,7 @@ Memory bodies are sealed with the data key. The account id and memory id are the
 
 On startup and every 15 seconds (`--refresh-ms`), control builds the projection:
 
-1. Read lane key events, anchors and ledger state from QIE in 5,000-block windows, two confirmations behind the head, on two RPC endpoints independently, and compare everything: the head block hash, every field of every lane event and anchor in the whole history, and the full ledger state. The head hash is checked again after the reads, so a reorg mid-read is refused. If the two disagree, a third endpoint decides (the version two endpoints agree on wins); otherwise the refresh fails with `CHAIN_INCONSISTENT` and payments are blocked by R0. After the first full read, refreshes read only the new blocks, once both endpoints confirm the last cross-checked block is still canonical.
+1. Read lane key events, anchors and ledger state from QIE in 5,000-block windows, two confirmations behind the lower of the two endpoints' heads (a local test chain reads the head itself), on two RPC endpoints independently, and compare everything: the head block hash, every field of every lane event and anchor in the whole history, and the full ledger state. The head hash is checked again after the reads, so a reorg mid-read is refused. If the two disagree, a third endpoint decides (the version two endpoints agree on wins); otherwise the refresh fails with `CHAIN_INCONSISTENT` and payments are blocked by R0. After the first full read, refreshes read only the new blocks, once both endpoints confirm the last cross-checked block is still canonical.
 2. Fetch and decrypt each anchored blob, eight at a time.
 3. Verify each memory (six steps, seventeen failure reasons).
 4. Compute trust classes and quarantine flags in one topological pass.
@@ -130,7 +132,7 @@ Startup refuses to proceed unless each lane has exactly one active key. Refreshe
 
 ## The web app
 
-The Next.js web app in `apps/web` has the landing page, the [console](/console), a [get-started](/start) flow, the [playground](/playground) and these docs. It reads one view document from `/api/view`, which proxies control's read-only API when `TYRELL_API_URL` is set and serves `public/snapshot.json` otherwise. See [Web console and wallet](/docs/guides/web-console-and-wallet).
+The Next.js web app in `apps/web` has the landing page, the [console](/console), a [get-started](/start) flow, the [playground](/playground) and these docs. The console reads one view document from `/api/view`, which proxies control's read-only API (`TYRELL_API_URL`) to the deployment's owner only, after Sign-In with Ethereum; the recorded run on QIE testnet (`public/snapshot.json`) is on the playground at `/playground/recorded`. See [Web console and wallet](/docs/guides/web-console-and-wallet).
 
 ## Beyond one agent
 

@@ -53,6 +53,6 @@ The first refresh reads the whole history from the deployment block on two endpo
 
 OpenZeppelin 5.5 and later use `mcopy` (a Cancun opcode), which QIE's EVM does not support (probe P-4). The contracts stay on 5.4.0 until QIE supports Cancun.
 
-## The hosted demo is a snapshot
+## The hosted console needs a tunnel to control
 
-The public web app serves a recorded run. Control and the signer hold lane keys that must stay on the operator's machine, so live data means running the console next to control with `TYRELL_API_URL` and `TYRELL_API_TOKEN`. Control's view API refuses any `Host` but loopback, so exposing it to a hosted console needs a tunnel that rewrites the `Host` header, and it then serves decrypted memory bodies to that console: do it only for demo data.
+The public web app's console shows a live deployment only to its owner (Sign-In with Ethereum, checked against `LaneRegistry.owner()` on-chain); its demo is a recorded run on the playground. The session is a signed cookie with no server-side store, so a sign-in nonce cannot be marked as used: a signed sign-in message, together with its nonce cookie, could be replayed for its remaining 10 minutes by someone who has both. Control and the signer hold lane keys that must stay on the operator's machine, so live data means running the console next to control with `TYRELL_API_URL` and `TYRELL_API_TOKEN`. Control's view API refuses any `Host` but loopback, so exposing it to a hosted console needs a tunnel that rewrites the `Host` header, and it then serves decrypted memory bodies to that console: do it only for demo data.

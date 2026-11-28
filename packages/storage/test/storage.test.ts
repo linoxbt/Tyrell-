@@ -236,6 +236,20 @@ describe("blob stores", () => {
 });
 
 describe("ProjectionDb", () => {
+  it("M2: the cache holds decrypted bodies, so it is created 0600 (and tightened if it was not)", async () => {
+    const { chmodSync, statSync } = await import("node:fs");
+    const dir = mkdtempSync(join(tmpdir(), "tyrell-db-mode-"));
+    const path = join(dir, "projection.sqlite");
+    const db = new ProjectionDb(path);
+    db.putBlob("0x01", { body: "secret" });
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    if (existsSync(`${path}-wal`)) expect(statSync(`${path}-wal`).mode & 0o777).toBe(0o600);
+    db.close();
+    chmodSync(path, 0o644);
+    new ProjectionDb(path).close();
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+
   const row = (id: string, block: number) => ({
     id,
     lane: 2,

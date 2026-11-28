@@ -10,6 +10,7 @@ import { call } from "@tyrell/ipc";
 import { anchorDomain, chainFor } from "@tyrell/control";
 import { encryptKeystore, keystoreAddress, loadKey, newSecret, writeKeystore } from "@tyrell/storage";
 import { clients, deployment, passphrase, paths, readConfig } from "./config.js";
+import { userCall } from "./commands.js";
 
 export interface VariantResult {
   n: number;
@@ -251,7 +252,7 @@ export async function runAttacks(o: { only?: number; log?: (s: string) => void }
       const hash = await wallet.writeContract({ address: to, abi, functionName: fn, args, account: attacker, chain });
       await pub.waitForTransactionReceipt({ hash });
     },
-    show: async (id) => (await call(paths().socket, { type: "show", id, forensic: true })) as { cls: string; quarantined: boolean },
+    show: async (id) => (await userCall({ type: "show", id, forensic: true })) as { cls: string; quarantined: boolean },
   };
 
   const balanceOf = (a: Address) => pub.readContract({ address: d.token, abi: erc20Abi, functionName: "balanceOf", args: [a] });

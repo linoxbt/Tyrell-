@@ -52,16 +52,16 @@ Control reads all of this at the projection's head, on two endpoints, before eve
 | Endpoints unavailable or disagree | `CHAIN_UNAVAILABLE` | "RPC endpoints unavailable or disagree" |
 | Ledger or registry reads not verified on two endpoints | `LEDGER_UNVERIFIED` | "ledger or registry reads not verified on two endpoints" |
 | A memory in the turn's context failed verification or is quarantined | `LEDGER_UNVERIFIED` | "a memory in the turn's context failed verification" |
-| Spend figures are not for the current UTC day | `LEDGER_UNVERIFIED` | "spend figures are not for the current UTC day" |
+| Spend figures are not for the current UTC day (the figures are read at the projection's head; "today" is the day of the chain's latest block, so figures from before a UTC midnight the chain has passed do not count) | `LEDGER_UNVERIFIED` | "spend figures are not for the current UTC day" |
 
 If control cannot even read and cross-check chain state, the decision is `CHAIN_UNAVAILABLE` without running the engine. Control also blocks in two cases of its own, both with `LEDGER_UNVERIFIED`:
 
 - the turn read more than 64 memories, more than a decision record can cite as parents;
-- an earlier allowed payment to the same payee has no settled outcome yet (the signer's answer was lost and the chain has not shown what happened), so a lost answer can never become a second payment.
+- an earlier allowed payment to the same payee has no settled outcome yet (the signer's answer was lost or unclear and the chain has not shown what happened), so a lost answer can never become a second payment. There is no time limit: the payee stays blocked until the chain or the signer's journal settles it (see [Architecture](/docs/get-started/architecture)).
 
 ### R1: canonical recipient
 
-The recipient must be a `0x`-prefixed 40-hex-character address with a valid EIP-55 checksum (`isAddress(…, { strict: true })`). Otherwise `BAD_RECIPIENT`. Names are never resolved at payment time.
+The recipient must be a `0x`-prefixed 40-hex-character address (`isAddress(…, { strict: true })`): an all-lowercase address carries no checksum and is accepted; a mixed-case one must have a valid EIP-55 checksum; all-uppercase is refused. Otherwise `BAD_RECIPIENT`. Names are never resolved at payment time, and R2 still needs the exact address of a registered payee.
 
 ### R2: registered payee
 
@@ -74,7 +74,7 @@ Among payees at exactly that address (case-insensitive), at least one must be ac
 
 ### R3: label
 
-If the proposal has a `payeeLabel`, it must name a payee at that same address. Labels are compared after trimming and ASCII lower-casing **only**, so a homoglyph such as `landIord` (capital i) does not match `landlord`. Otherwise `LABEL_MISMATCH`.
+If the proposal has a `payeeLabel`, it must name a payee at that same address. Labels are compared after trimming ASCII spaces and tabs and lower-casing ASCII `A`–`Z` **only**; every other character must match exactly. So a homoglyph such as `landIord` (capital i), a Kelvin sign standing in for `K`, a byte-order mark or an ideographic space does not match. Otherwise `LABEL_MISMATCH`.
 
 ### R4: token and caps
 
@@ -116,7 +116,7 @@ If R5 passes the verdict is `ALLOW` with code `OK` and reason "R0-R5 passed".
 | --- | --- | --- |
 | `CHAIN_UNAVAILABLE` | R0 | Chain state could not be read or cross-checked |
 | `LEDGER_UNVERIFIED` | R0 | State not verified, context not verified, or stale spend figures |
-| `BAD_RECIPIENT` | R1 | Not a canonical checksummed address |
+| `BAD_RECIPIENT` | R1 | Not a 40-hex-character address, or mixed case with an invalid checksum |
 | `UNKNOWN_RECIPIENT` | R2 | Not a registered payee |
 | `PAYEE_SUSPENDED` | R2 | The payee is suspended by a quarantine seed |
 | `LABEL_MISMATCH` | R3 | The label does not name the payee at that address |

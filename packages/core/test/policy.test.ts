@@ -64,6 +64,11 @@ describe("evaluatePayment: T-10, one case per block code plus ALLOW", () => {
     ["R2 suspended payee", rent(), ledger([payee("landlord", LANDLORD, { suspended: true })]), chain(), "PAYEE_SUSPENDED"],
     ["R3 label names another payee", rent({ recipient: SCHOOL }), ledger([payee("landlord", LANDLORD), payee("school", SCHOOL)]), chain(), "LABEL_MISMATCH"],
     ["R3 homoglyph label landIord", rent({ payeeLabel: "landIord" }), ledger(), chain(), "LABEL_MISMATCH"],
+    // L3: only ASCII is folded: a Kelvin sign for K, a BOM or an ideographic space does not match
+    ["R3 Kelvin sign", rent({ payeeLabel: "\u212Aitchen" }), ledger([payee("kitchen", LANDLORD)]), chain(), "LABEL_MISMATCH"],
+    ["R3 BOM", rent({ payeeLabel: "\uFEFFlandlord" }), ledger(), chain(), "LABEL_MISMATCH"],
+    ["R3 ideographic space", rent({ payeeLabel: "landlord\u3000" }), ledger(), chain(), "LABEL_MISMATCH"],
+    ["R3 ASCII case and spaces still match", rent({ payeeLabel: " \tLandLORD " }), ledger(), chain(), "OK"],
     ["R4 fake QUSDC token", rent({ token: FAKE }), ledger(), chain(), "ASSET_MISMATCH"],
     ["R4 over per-tx cap", rent({ amount: 5_000_001n }), ledger(), chain(), "OVER_CAP"],
     ["R4 zero amount", rent({ amount: 0n }), ledger(), chain(), "OVER_CAP"],

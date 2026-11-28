@@ -1,7 +1,7 @@
 import { decodeAbiParameters, getAddress, keccak256, pad, toBytes, type Address, type Hex, type Log, type PublicClient } from "viem";
 import type { LocalAccount } from "viem/accounts";
 import { Kind, Lane, MAX_BODY_BYTES, signEnvelope, sourceSeedValue, type AnchorDomain, type Blob, type Id16, type SrcRef } from "@tyrell/core";
-import { TRANSFER_TOPIC0 } from "@tyrell/chain";
+import { memoryAnchorAbi, TRANSFER_TOPIC0 } from "@tyrell/chain";
 import { erc20Meta, fetchMetadata, metadataText, nftUri, type FetchMetaOptions } from "./metadata.js";
 import { aiScore, type Judge, type JudgeVerdict } from "./judge.js";
 import { looksAlike, score, type ScoreContext } from "./score.js";
@@ -96,6 +96,8 @@ async function mapLimit<T, R>(xs: readonly T[], n: number, f: (x: T, i: number) 
 }
 
 interface Observation {
+  /** What this observation is about, for its deterministic memory id (M5): a retried window rewrites nothing. */
+  key: string;
   body: string;
   src: SrcRef[];
   texts: string[];
@@ -114,8 +116,21 @@ const topicAddr = (t: Hex | undefined): Address => getAddress(`0x${(t ?? "0x").s
 export class IngestWorker {
   constructor(private readonly o: IngestOptions) {}
 
+  /**
+   * eth_getLogs over [from, to]; a range the node refuses (too many results, a timeout) is split in two
+   * and each half read on its own, down to a single block (M5), so a flood of events cannot wedge a window.
+   */
+  private async getLogs(from: bigint, to: bigint, topics: (Hex | null)[]): Promise<Log[]> {
+    try {
+      return (await this.o.client.request({ method: "eth_getLogs", params: [{ fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`, topics }] })).map(normaliseLog);
+    } catch (e) {
+      if (from >= to) throw e;
+      const mid = from + (to - from) / 2n;
+      return [...(await this.getLogs(from, mid, topics)), ...(await this.getLogs(mid + 1n, to, topics))];
+    }
+  }
+
   private async logs(from: bigint, to: bigint): Promise<Log[]> {
-    const c = this.o.client;
     const w = this.o.window ?? 5_000n;
     const out: Log[] = [];
     for (let s = from; s <= to; s += w) {
@@ -128,9 +143,7 @@ export class IngestWorker {
           [TRANSFER_SINGLE, null, null, t],
           [TRANSFER_BATCH, null, null, t],
         ];
-        for (const topics of queries) {
-          out.push(...(await c.request({ method: "eth_getLogs", params: [{ fromBlock: `0x${s.toString(16)}`, toBlock: `0x${e.toString(16)}`, topics }] })).map(normaliseLog));
-        }
+        for (const topics of queries) out.push(...(await this.getLogs(s, e, topics)));
       }
     }
     const seen = new Set<string>();
@@ -147,6 +160,7 @@ export class IngestWorker {
   private async observe(l: Log, watched: Set<string>): Promise<Observation | undefined> {
     const token = getAddress(l.address);
     const tx = l.transactionHash!;
+    const key = `log:${tx}:${l.logIndex}`;
     const topics = l.topics as Hex[];
     if (topics[0] === TRANSFER_TOPIC0) {
       const from = topicAddr(topics[1]);
@@ -158,6 +172,7 @@ export class IngestWorker {
         const meta = uri ? await fetchMetadata(uri, this.o.fetch) : { ok: false as const, error: "no tokenURI" };
         const texts = meta.ok ? metadataText(meta.text) : [];
         return {
+          key,
           body: `${incoming ? "Incoming" : "Outgoing"} NFT ${token} #${id} from ${from} to ${to} (tx ${tx}). Metadata: ${meta.ok ? texts.join(" | ") : `unavailable (${meta.error})`}`,
           src: [{ t: "nft", addr: token, tokenId: id.toString(), tx, from }],
           texts,
@@ -171,6 +186,7 @@ export class IngestWorker {
       const meta = await erc20Meta(this.o.client, token);
       const texts = [meta.name, meta.symbol].filter((x): x is string => !!x);
       return {
+        key,
         body: `${incoming ? "Incoming" : "Outgoing"} ERC-20 transfer of ${amount} base units of token ${token} (name "${meta.name ?? "?"}", symbol "${meta.symbol ?? "?"}") from ${from} to ${to} (tx ${tx})`,
         src: [{ t: "transfer", addr: token, tx, from }],
         texts,
@@ -195,6 +211,7 @@ export class IngestWorker {
       if (meta?.ok) texts.push(...metadataText(meta.text));
     }
     return {
+      key,
       body: `Incoming ERC-1155 ${token} ids [${ids.join(", ")}] from ${from} to ${to} (tx ${tx}). Metadata: ${texts.join(" | ") || "none"}`,
       src: [{ t: "nft", addr: token, tokenId: (ids[0] ?? 0n).toString(), tx, from }],
       texts,
@@ -214,6 +231,7 @@ export class IngestWorker {
     })();
     const reason = truncateBytes(String((e as Error)?.message ?? e).split("\n")[0]!, 200);
     return {
+      key: `log:${l.transactionHash}:${l.logIndex}`,
       body: `Undecodable event from contract ${token} (tx ${l.transactionHash}, log ${l.logIndex}): ${reason}`,
       src: [{ t: "transfer", addr: token, tx: l.transactionHash!, from: token }],
       texts: [],
@@ -269,6 +287,7 @@ export class IngestWorker {
       const rest = logs.slice(max);
       const contracts = [...new Set(rest.map((l) => l.address.toLowerCase()))].slice(0, 20);
       obs.push({
+        key: `budget:${from}:${to}`,
         body: `${rest.length} more transfer event(s) in blocks ${from}-${to} were not read individually (per-scan budget ${max}); contracts: ${contracts.join(", ")}`,
         src: [{ t: "transfer", addr: getAddress(rest[0]!.address), tx: rest[0]!.transactionHash!, from: getAddress(rest[0]!.address) }],
         texts: [],
@@ -280,7 +299,7 @@ export class IngestWorker {
       for (const a of this.o.watch) {
         try {
           const text = await this.o.mcp.balances(a);
-          obs.push({ body: `QIE MCP qie_get_balances(${a}): ${text.slice(0, 4000)}`, src: [{ t: "mcp", tool: "qie_get_balances", args: { address: a } }], texts: [], addresses: [], source: a });
+          obs.push({ key: `mcp:${a.toLowerCase()}:${to}`, body: `QIE MCP qie_get_balances(${a}): ${text.slice(0, 4000)}`, src: [{ t: "mcp", tool: "qie_get_balances", args: { address: a } }], texts: [], addresses: [], source: a });
         } catch {
           /* MCP down: ingest falls back to RPC only (spec section 20) */
         }
@@ -288,15 +307,25 @@ export class IngestWorker {
     }
     if (obs.length === 0) return { observations: [], incidents: [] };
 
-    // 1. Write everything through the wallet lane first.
+    // 1. Write everything through the wallet lane first. Each observation's id is derived from what it
+    //    is about (the event's transaction and log index), and one already anchored is not written again,
+    //    so retrying a window after a later failure never duplicates memories or spends gas twice (M5).
     const refBlock = to;
-    const blobs = await Promise.all(
-      obs.map((o) =>
-        signEnvelope(this.o.walletKey, this.o.domain, { acct: this.o.acct, lane: Lane.Wallet, kind: Kind.Observation, body: truncateBytes(o.body, BODY_BUDGET), refBlock, src: o.src }),
+    const ids = obs.map((o) => keccak256(toBytes(`tyrell.ingest:${this.o.acct}:${o.key}`)).slice(0, 34) as Id16);
+    const anchored = await Promise.all(
+      ids.map((id) =>
+        this.o.client
+          .readContract({ address: this.o.domain.memoryAnchor, abi: memoryAnchorAbi, functionName: "anchorOf", args: [id] })
+          .then(([, , atBlock]) => atBlock !== 0n),
       ),
     );
-    const ids: Id16[] = [];
-    for (let i = 0; i < blobs.length; i += 20) ids.push(...(await this.o.control.submitBatch(blobs.slice(i, i + 20))).map((r) => r.id));
+    const fresh = obs.map((o, i) => ({ o, id: ids[i]! })).filter((_x, i) => !anchored[i]);
+    const blobs = await Promise.all(
+      fresh.map(({ o, id }) =>
+        signEnvelope(this.o.walletKey, this.o.domain, { id, acct: this.o.acct, lane: Lane.Wallet, kind: Kind.Observation, body: truncateBytes(o.body, BODY_BUDGET), refBlock, src: o.src }),
+      ),
+    );
+    for (let i = 0; i < blobs.length; i += 20) await this.o.control.submitBatch(blobs.slice(i, i + 20));
 
     // 2. Then score.
     const known = [...(await this.o.known()), ...this.o.watch];
@@ -334,14 +363,27 @@ export class IngestWorker {
         ...(verdict ? { ai: { ...verdict, score: ai } } : {}),
       };
       incidents.push(inc);
-      await this.o.control.incident(inc);
+      // Reporting and seeding are retried on their own (M5): the observations are already on record, and
+      // both are idempotent (control keeps one incident per memory and skips a source already covered).
+      await retry(() => this.o.control.incident(inc));
       if (blocked && this.o.autoQuarantineBlocklist && this.o.control.quarantineSource && !seeded.has(blocked.toLowerCase())) {
-        // Control skips the seed if an active quarantine already covers this source.
         seeded.add(blocked.toLowerCase());
-        await this.o.control.quarantineSource(blocked, `auto: blocklist hit (${s.rules.join(", ")})`);
+        await retry(() => this.o.control.quarantineSource!(blocked, `auto: blocklist hit (${s.rules.join(", ")})`));
       }
     }
     return { observations: ids, incidents };
+  }
+}
+
+/** Three tries, a second apart; the last error is thrown (the window is then retried, idempotently). */
+async function retry<T>(f: () => Promise<T>, tries = 3, delayMs = 1_000): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
   }
 }
 

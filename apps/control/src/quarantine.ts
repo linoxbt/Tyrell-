@@ -120,9 +120,16 @@ export class Quarantine {
   /**
    * Seeds a quarantine on TyrellLedger, signed by the control key. The reason and evidence are sealed
    * with the data key and pinned; only their CID goes on-chain. Payees at a seeded source address are
-   * suspended (control may suspend, never add or reinstate).
+   * suspended (control may suspend, never add or reinstate) unless `suspendPayees` is false: the
+   * sentinel's automatic seeds never suspend a payee (M3). Each suspension is tried up to three times;
+   * one that still fails is reported in `notSuspended`, with the seed already live (L7).
    */
-  async seed(spec: SeedSpec, reason: string, evidence: unknown = {}): Promise<{ seedId: number; txHash: Hex; reasonCid: string; preview: Preview; suspended: Hex[] }> {
+  async seed(
+    spec: SeedSpec,
+    reason: string,
+    evidence: unknown = {},
+    o: { suspendPayees?: boolean } = {},
+  ): Promise<{ seedId: number; txHash: Hex; reasonCid: string; preview: Preview; suspended: Hex[]; notSuspended?: Array<{ payeeId: Hex; error: string }> }> {
     const preview = await this.preview(spec);
     const d = this.o.control.deployment;
     const doc = { reason, evidence, seed: spec, preview: { memories: preview.memories, decisions: preview.decisions, vaultTxs: preview.vaultTxs } };
@@ -141,12 +148,23 @@ export class Quarantine {
     const seedId = Number(ev.args.seedId);
 
     const suspended: Hex[] = [];
-    for (const payeeId of preview.payeesSuspended) {
-      await this.signAndSend("suspendPayee", (n) => ({ message: { payeeId, seedId: BigInt(seedId), nonce: n, deadline }, args: (sig) => [payeeId, BigInt(seedId), n, deadline, sig] }));
-      suspended.push(payeeId);
+    const notSuspended: Array<{ payeeId: Hex; error: string }> = [];
+    for (const payeeId of o.suspendPayees === false ? [] : preview.payeesSuspended) {
+      let error = "";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await this.signAndSend("suspendPayee", (n) => ({ message: { payeeId, seedId: BigInt(seedId), nonce: n, deadline }, args: (sig) => [payeeId, BigInt(seedId), n, deadline, sig] }));
+          suspended.push(payeeId);
+          error = "";
+          break;
+        } catch (e) {
+          error = (e as Error).message.split("\n")[0]!;
+        }
+      }
+      if (error) notSuspended.push({ payeeId, error });
     }
     await this.o.control.refresh();
-    return { seedId, txHash: receipt.transactionHash, reasonCid, preview, suspended };
+    return { seedId, txHash: receipt.transactionHash, reasonCid, preview, suspended, ...(notSuspended.length ? { notSuspended } : {}) };
   }
 
   /** The active (unreleased) seed that already covers `spec`, if any. */

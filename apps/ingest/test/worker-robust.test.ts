@@ -29,6 +29,9 @@ const log = (token: Address, topics: Hex[], data: Hex, block = 10n) => ({
   blockHash: keccak256(toBytes("b")),
 });
 
+/** Memories the fake control has anchored (MemoryAnchor.anchorOf answers from here). */
+const anchoredIds = new Set<string>();
+
 function fakeClient(logs: ReturnType<typeof log>[], names: Record<string, string> = {}): PublicClient {
   let served = false;
   return {
@@ -39,7 +42,8 @@ function fakeClient(logs: ReturnType<typeof log>[], names: Record<string, string
       served = true;
       return logs;
     },
-    readContract: async ({ address, functionName }: { address: Address; functionName: string }) => {
+    readContract: async ({ address, functionName, args }: { address: Address; functionName: string; args?: unknown[] }) => {
+      if (functionName === "anchorOf") return [VAULT, 3, anchoredIds.has(String(args![0])) ? 1n : 0n, keccak256(toBytes("s"))];
       const n = names[address.toLowerCase()];
       if (functionName === "name" && n) return n;
       if (functionName === "symbol" && n) return "SYM";
@@ -54,7 +58,6 @@ function worker(client: PublicClient, o: { blocklist?: string[]; maxEvents?: num
   const written: Blob[] = [];
   const incidents: Incident[] = [];
   const seeded: Address[] = [];
-  let n = 0;
   const w = new IngestWorker({
     client,
     watch: [VAULT],
@@ -64,7 +67,8 @@ function worker(client: PublicClient, o: { blocklist?: string[]; maxEvents?: num
     control: {
       submitBatch: async (blobs) => {
         written.push(...blobs);
-        return blobs.map(() => ({ id: `0x${(++n).toString(16).padStart(32, "0")}` as Id16 }));
+        for (const b of blobs) anchoredIds.add(String((b.header as { id: string }).id));
+        return blobs.map((b) => ({ id: (b.header as { id: string }).id as Id16 }));
       },
       incident: async (i) => void incidents.push(i),
       quarantineSource: async (a) => void seeded.push(a),
@@ -147,4 +151,55 @@ describe("the sentinel survives hostile events", () => {
     const r = await fetchMetadata('data:application/json,{"name":"100%"}');
     expect(r).toEqual({ ok: true, text: '{"name":"100%"}' });
   });
+
+  it("M5: a range the node refuses is split in two until it reads, so a flood cannot wedge the window", async () => {
+    const t1 = addr("bisect-1");
+    const t2 = addr("bisect-2");
+    const all = [log(t1, [TRANSFER_TOPIC0, topic(addr("s1")), topic(VAULT)], toHex(5_000n, { size: 32 }), 2n), log(t2, [TRANSFER_TOPIC0, topic(addr("s2")), topic(VAULT)], toHex(5_000n, { size: 32 }), 9n)];
+    const ranges: string[] = [];
+    const base = fakeClient([]);
+    const client = {
+      ...base,
+      readContract: base.readContract,
+      request: async ({ params }: { method: string; params: [{ fromBlock: Hex; toBlock: Hex; topics: Hex[] }] }) => {
+        const f = BigInt(params[0].fromBlock);
+        const t = BigInt(params[0].toBlock);
+        ranges.push(`${f}-${t}`);
+        if (t - f > 3n) throw new Error("query returned more than 10000 results");
+        if (params[0].topics.length !== 3 || params[0].topics[1] !== null) return [];
+        return all.filter((l) => BigInt(l.blockNumber) >= f && BigInt(l.blockNumber) <= t);
+      },
+    } as unknown as PublicClient;
+    const { w, written } = worker(client);
+    const r = await w.scan(1n, 16n);
+    expect(r.observations).toHaveLength(2);
+    expect(written.map((b) => b.body).join("\n")).toContain(t1);
+    expect(ranges).toContain("1-16");
+    expect(ranges.some((x) => x === "1-4" || x === "1-2")).toBe(true);
+  });
+
+  it("M5: a window retried after a failure writes nothing twice, and the incident is retried on its own", async () => {
+    const token = addr("retry token");
+    const sender = addr("retry scammer");
+    const logs = [log(token, [TRANSFER_TOPIC0, topic(sender), topic(VAULT)], toHex(10n, { size: 32 }))];
+    const client = { ...fakeClient([]), request: async ({ params }: { params: [{ topics: Hex[] }] }) => (params[0].topics.length === 3 && params[0].topics[1] === null ? logs : []) } as unknown as PublicClient;
+    const { w, written, incidents } = worker(client, { blocklist: [sender] });
+    const first = await w.scan(1n, 20n);
+    expect(written).toHaveLength(1);
+    const second = await w.scan(1n, 20n); // e.g. the cursor was not saved after a crash
+    expect(written).toHaveLength(1);
+    expect(second.observations).toEqual(first.observations);
+    expect(incidents.map((i) => i.memoryId)).toEqual([first.observations[0], first.observations[0]]); // control keeps one per memory
+
+    let fails = 1;
+    const flaky = worker(client, { blocklist: [sender] });
+    const orig = (flaky.w as unknown as { o: { control: { incident: (i: Incident) => Promise<unknown> } } }).o.control;
+    const inner = orig.incident;
+    orig.incident = async (i) => {
+      if (fails-- > 0) throw new Error("control busy");
+      return inner(i);
+    };
+    await flaky.w.scan(1n, 20n);
+    expect(flaky.incidents).toHaveLength(1);
+  }, 20_000);
 });

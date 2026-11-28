@@ -68,4 +68,19 @@ describe("readSnapshot cross-check", () => {
     const stale = { ...first, headHash: keccak256(toBytes("other fork")), laneEvents: [] };
     expect(norm(await readSnapshot([honest(), honest()], lab.deployment, { confirmations: 0n, since: stale }))).toBe(norm(full));
   });
+
+  it("L1: the head is one both endpoints already have, so a lagging second endpoint does not fail the read", async () => {
+    const tip = await honest().getBlockNumber({ cacheTime: 0 });
+    const lagging = new Proxy(honest(), {
+      get(t, prop, recv) {
+        if (prop === "getBlockNumber") return async () => tip - 3n;
+        return Reflect.get(t, prop, recv);
+      },
+    });
+    await mine(3); // the first endpoint is now 3 blocks ahead of the second
+    const s = await readSnapshot([honest(), lagging], lab.deployment, { confirmations: 0n });
+    expect(s.head).toBe(tip - 3n);
+    const two = await readSnapshot([honest(), lagging], lab.deployment, { confirmations: 2n });
+    expect(two.head).toBe(tip - 5n);
+  });
 });

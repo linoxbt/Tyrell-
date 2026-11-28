@@ -61,7 +61,7 @@ Set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`; all three are required, and a
 3. While the model calls tools, the runtime runs them and returns results, for at most 8 steps. At most 6 tool calls of one model reply are run (the rest get an error), and a turn makes at most 3 payment proposals.
 4. The turn ends when the model replies without a tool call.
 
-A turn reads at most 64 memories, the most a payment decision can cite as parents: once the readSet is full, recall returns nothing new. Control blocks any proposal from a turn that read more.
+A turn reads at most 64 memories, the most a payment decision can cite as parents: once the readSet is full, recall returns nothing new. Steward asks control for no more rows than it has room to show, so every row control records as served to the turn is a row the model saw. Control blocks any proposal from a turn that read more.
 
 ### System prompt
 
@@ -155,7 +155,7 @@ So if the model read a poisoned token name anywhere in the turn, everything it w
 Any agent can follow the same pattern:
 
 1. Hold only the agent lane key.
-2. Recall memories through control, passing your turn id, and track every id you show the model (at most 64 per turn).
+2. Recall memories through control with a `recall` request for your turn id, signed with the agent key (`signRequest`); ask for no more rows than you will show, and track every id you show the model (at most 64 per turn).
 3. Sign every write with `parents` = the ids shown so far in the turn.
 4. Send payment proposals to control's `propose` request, signed with the agent key (`signRequest`), and act on the verdict.
 

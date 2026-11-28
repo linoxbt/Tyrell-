@@ -223,10 +223,13 @@ async function readLedgerFrom(c: PublicClient, d: Deployment, head: bigint, from
  */
 export async function readSnapshot(clients: readonly PublicClient[], d: Deployment, o: SnapshotOptions = {}): Promise<ChainSnapshot> {
   if (clients.length < 2) throw new ChainInconsistent("need two RPC endpoints to cross-check");
-  const [a] = clients as [PublicClient];
+  const [a, b] = clients as [PublicClient, PublicClient];
   const w = o.window ?? 5_000n;
-  // Uncached: viem caches getBlockNumber, and a stale head would silently drop the newest events.
-  const head = o.head ?? (await a.getBlockNumber({ cacheTime: 0 })) - (o.confirmations ?? 2n);
+  // Uncached: viem caches getBlockNumber, and a stale head would silently drop the newest events. The
+  // head is one both endpoints already have (L1): a lagging second endpoint no longer fails the read.
+  const head =
+    o.head ??
+    (await Promise.all([a.getBlockNumber({ cacheTime: 0 }), b.getBlockNumber({ cacheTime: 0 })]).then(([x, y]) => (x < y ? x : y))) - (o.confirmations ?? 2n);
 
   const read = async (c: PublicClient) => {
     const hashAt = async (n: bigint) => (await c.getBlock({ blockNumber: n })).hash!;

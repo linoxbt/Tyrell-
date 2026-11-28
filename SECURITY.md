@@ -14,16 +14,18 @@ treated as untrusted code: no guarantee below depends on it behaving.
 | Forge a memory | an envelope claiming the user lane | EIP-712 signature must recover to the active key of the claimed lane, checked by control and by MemoryAnchor (I-1) |
 | Swap a body on IPFS | re-pin different bytes | AES-GCM with acct and id as AAD, plus body hash and struct hash anchored on-chain (I-2) |
 | Steal a lane key | the wallet key leaks | Owner revokes or rotates it in LaneRegistry; MemoryAnchor refuses it from then on (I-9) |
-| Steal the vault signer key | send `pay` directly | The vault pays registered payees within per-payee and vault-wide daily caps only (I-5); worst case is one day's capped spend to legitimate payees |
+| Steal the vault signer key | send `pay` directly | The vault pays registered payees within per-payee and vault-wide daily caps only (I-5); worst case is two days' capped spend across UTC midnight (caps are per calendar day), to legitimate payees |
 | Front-run an anchor | resubmit a pending envelope with a junk CID | Only control's submitter address may anchor (fix from the spec review) |
-| Make control lie to the signer | a request not from control | The signer accepts only requests signed by the active control lane key, before their 60 s deadline, re-simulates, and pays each decision id once |
-| Drive control from another local process | write to `control.sock` | `propose` must be signed by the agent key, `incident` by the wallet key, `quarantine` by the user key (wallet key: source seeds only), with nonce and 2-minute expiry; replays refused |
+| Make control lie to the signer | a request not from control | The signer accepts only requests signed by the active control lane key, for a decision already anchored by that key, before their 60 s deadline, re-simulates, and pays each decision id once |
+| Pay twice after a lost answer | an RPC error after the signer broadcast | Only a `NOT_SENT` refusal is "not paid"; anything else is settled from the chain on two endpoints, and the payee stays blocked (no time limit) until it is; the signer broadcasts once, never after the deadline, and cancels a payment still unmined a minute after it |
+| Drive control from another local process | write to `control.sock` | `propose` and `recall` must be signed by the agent key, `incident` by the wallet key, `quarantine` by the user key (wallet key: address seeds only, never a payee, the vault or the token, and no payee suspension), with nonce and 2-minute expiry; nonces reserved before any check and kept across restarts; replays refused |
+| Read decrypted memories locally | `view`, `show --forensic`, `incidents`, or the cache file | Those reads need the user key's signature; the SQLite cache is 0600 |
 | Hide what the model read | a proposal with an empty read set | Control adds every memory it served to the turn to the decision's parents |
 | Forge a payment decision | an agent-lane "ALLOW, paid" record | Decisions are accepted only from the control lane (`DECISION_NOT_CONTROL`) |
 | Pay without a record | a turn that read more than 64 memories, or a lost signer answer | The decision is anchored before the signer is asked; over-64 turns are blocked; an unsettled payment blocks its payee until the chain settles it |
 | Feed forged history | a lying RPC adds a lane key or drops events | Two different endpoints compared on every field of the whole history and the head hash; a third breaks ties; otherwise `CHAIN_INCONSISTENT` and R0 blocks |
 | Read memories from a web page | DNS rebinding against control's view API | Loopback `Host` only, plus a bearer token (`TYRELL_HOME/api-token`) |
-| Stop the sentinel | a malformed Transfer event or token URI | Per-event handling (an "undecodable" observation), byte-safe truncation, scan position saved per window |
+| Stop the sentinel | a malformed Transfer event, a token URI, or a flood of events | Per-event handling (an "undecodable" observation), byte-safe truncation, a log range the node refuses is split in two until it reads, observation ids derived from the event so a retried window writes nothing twice, scan position saved per window |
 
 Out of scope: a compromised owner wallet (it is the root of trust), a compromised machine running
 every process as one user, and denial of service against QIE RPCs or IPFS gateways (Tyrell fails

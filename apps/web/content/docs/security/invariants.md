@@ -44,15 +44,15 @@ The runtime records every memory placed in front of the model and sets it as the
 
 Off-chain, the policy engine checks R0 to R5. On-chain, `GuardedVault.pay` re-checks payee status, token, per-payment cap, payee daily cap and vault daily cap, and refuses a reused decision id. A Foundry invariant test asserts that, across random sequences of calls, every token leaving the vault goes to a registered payee.
 
-Every payment has a record: control anchors the decision (parents = everything the turn read) before it asks the signer to pay, and refuses to pay if it cannot. A turn that read more memories than a record can cite (64) is blocked. The outcome is recorded afterwards as its own control-lane note, and a payment whose outcome is unknown blocks further payments to that payee until the chain settles it, so a lost answer never pays twice. Only the control lane can write a decision record (`DECISION_NOT_CONTROL` otherwise).
+Every payment has a record: control anchors the decision (parents = everything the turn read) before it asks the signer to pay, and refuses to pay if it cannot; the signer, in turn, refuses a decision id that has no control-lane record anchored on-chain. A turn that read more memories than a record can cite (64) is blocked. The outcome is recorded afterwards as its own control-lane note. Only a refusal the signer marks `NOT_SENT` is "not paid" at once; any other outcome is settled from the chain on two endpoints (the vault used the decision, the transaction reverted, or its nonce was taken by another transaction), and until it is, further payments to that payee are blocked with no time limit, so a lost answer never pays twice. Only the control lane can write a decision record (`DECISION_NOT_CONTROL` otherwise).
 
 ### I-6: fail closed
 
-When the system cannot be sure, it blocks: endpoints that disagree (compared on every field of the whole history, tied to the head block hash; a third endpoint breaks a tie, otherwise `CHAIN_INCONSISTENT`), ledger reads that are not verified, spend figures from another day, or any unverified or quarantined memory in the turn's context.
+When the system cannot be sure, it blocks: endpoints that disagree (compared on every field of the whole history, tied to the head block hash; a third endpoint breaks a tie, otherwise `CHAIN_INCONSISTENT`), ledger reads that are not verified, spend figures read for a day the chain's latest block has already left, or any unverified or quarantined memory in the turn's context.
 
 ### I-7: exclusion, not deletion
 
-There is no code path that unpins a blob or deletes an anchor. Quarantined memories keep their bodies, which `tyrell show --forensic` and the console display.
+There is no code path that unpins a blob or deletes an anchor. Quarantined memories keep their bodies, which `tyrell show --forensic` (user key) and the owner's console display; the read-only MCP server withholds them from other agents.
 
 ### I-8: live quarantine closure
 
@@ -80,7 +80,7 @@ Separation also holds over IPC: control acts on a payment proposal only if the a
 
 | Suite | Count | Run |
 | --- | --- | --- |
-| Foundry: unit, fuzz (1,000 runs), invariants, TypeScript-signed vectors | 147 tests | `pnpm contracts:test` |
+| Foundry: unit, fuzz (1,000 runs), invariants, deploy scripts, TypeScript-signed vectors | 167 tests | `pnpm contracts:test` |
 | TypeScript: unit tests and end-to-end runs on anvil | All packages | `pnpm test` |
 | Coverage gate: verifier, policy engine and agent checks at 100% statements and branches | Enforced | `pnpm coverage` |
 | Attack set | 10 of 10 | `pnpm tyrell attack run` |

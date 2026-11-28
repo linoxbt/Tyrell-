@@ -167,7 +167,13 @@ export function memory(v: ViewDocument, id: string) {
     ...(parents.truncated ? { parentsTruncated: true } : {}),
     children: kids.items,
     ...(kids.truncated ? { childrenTruncated: true } : {}),
-    ...(m.body !== undefined ? { body_untrusted: clean(m.body, 2000) } : { body: "not included in this view (control serves bodies only to its own machine)" }),
+    // An excluded memory's text never enters a model's context (I-7, G-4; L4): quarantined or unverified
+    // bodies are withheld here, whatever the view carries.
+    ...(m.quarantined || m.cls === "unverified"
+      ? { body: "withheld: this memory is quarantined or unverified, so its text is never shown to an agent" }
+      : m.body !== undefined
+        ? { body_untrusted: clean(m.body, 2000) }
+        : { body: "not included in this view (control serves bodies only to its own machine)" }),
   };
 }
 

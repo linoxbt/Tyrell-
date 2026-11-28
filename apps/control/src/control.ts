@@ -213,7 +213,9 @@ export class Control {
       ...(head !== undefined ? { head } : {}),
       // Live refreshes are incremental from the last cross-checked snapshot (perf); historical ones are full.
       ...(head === undefined && this.last ? { since: this.last.snapshot } : {}),
-      confirmations: this.o.confirmations ?? 0n,
+      // Two confirmations behind the head on a real network (L1); a local test chain mines one block per
+      // transaction, so there the head itself is final.
+      confirmations: this.o.confirmations ?? (this.o.deployment.chainId === 31337 ? 0n : 2n),
       ...(this.o.window !== undefined ? { window: this.o.window } : {}),
     });
     const fromStore = storeFetcher(this.o.store, this.o.dataKey, this.o.deployment.acct);

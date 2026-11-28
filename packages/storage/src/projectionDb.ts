@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 
 /** One anchored memory as the cache stores it. Hex values are lowercase strings. */
@@ -40,7 +40,13 @@ export class ProjectionDb {
   readonly db: DatabaseSync;
 
   constructor(path: string) {
-    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+    if (path !== ":memory:") {
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+      // The cache holds decrypted memory bodies: this OS user only (M2, NFR-06). SQLite creates its
+      // -wal and -shm files with the database file's own permissions, so they are 0600 too.
+      if (!existsSync(path)) closeSync(openSync(path, "a", 0o600));
+      for (const f of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(f)) chmodSync(f, 0o600);
+    }
     this.db = new DatabaseSync(path);
     this.db.exec(`
       PRAGMA journal_mode = WAL;

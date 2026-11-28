@@ -4,7 +4,7 @@ import { llmFromEnv, signRequest } from "@tyrell/core";
 import type { LocalAccount } from "viem/accounts";
 import { call } from "@tyrell/ipc";
 import { anchorDomain } from "@tyrell/control";
-import { VaultSigner } from "@tyrell/signer";
+import { FileJournal, VaultSigner } from "@tyrell/signer";
 import { OpenAICompatibleModel, Steward, type ControlApi, type DecisionMsg, type ProposalMsg, type TurnResult } from "@tyrell/steward";
 import { account, checkKeyIsolation, clients, deployment, paths, readConfig } from "./config.js";
 import { addPayee, McpQieIdResolver, qieIdNetwork, reinstatePayee, releaseQuarantine, removePayee, type AddPayeeInput, type LedgerCtx } from "./payee.js";
@@ -15,8 +15,23 @@ export async function startSigner(log: (s: string) => void = (s) => console.erro
   const foreign = checkKeyIsolation("signer");
   if (foreign.length) log(`warning: signer can read ${foreign.length} key file(s) of other roles (allowed on a local chain only: on testnet and mainnet this aborts, and TYRELL_STRICT_KEYS=1 makes it abort here too)`);
   const c = readConfig();
-  const signer = new VaultSigner({ deployment: deployment(c), client: clients(c)[0]!, key: account("signer", "signer"), rpc: c.rpcs[0]! });
-  const server = await signer.serve(paths().signerSocket);
+  const signer = new VaultSigner({ deployment: deployment(c), client: clients(c)[0]!, key: account("signer", "signer"), rpc: c.rpcs[0]!, journal: new FileJournal(paths().signerJournal) });
+  // M6: with one OS user per process, control must be able to reach this socket too (a shared group,
+  // mode 660). TYRELL_SIGNER_SOCKET_MODE, else TYRELL_SOCKET_MODE, else 0600; never open to others.
+  const raw = process.env.TYRELL_SIGNER_SOCKET_MODE ?? process.env.TYRELL_SOCKET_MODE;
+  const mode = raw ? parseInt(raw, 8) : 0o600;
+  if (!Number.isInteger(mode) || mode & 0o007) throw new Error("TYRELL_SIGNER_SOCKET_MODE must be an octal mode with no permissions for others, e.g. 660");
+  const server = await signer.serve(paths().signerSocket, mode);
+  // The watchdog: a payment still pending a minute after its deadline is replaced so it cannot mine late (H1).
+  const timer = setInterval(
+    () =>
+      void signer
+        .reconcile()
+        .then((ids) => ids.forEach((id) => log(`signer: cancelled the late payment for decision ${id}`)))
+        .catch((e: Error) => log(`signer watchdog: ${e.message}`)),
+    Number(process.env.TYRELL_SIGNER_WATCH_MS ?? 15_000),
+  );
+  server.on("close", () => clearInterval(timer));
   log(`signer ${signer.address}: listening on ${paths().signerSocket}`);
   return server;
 }
@@ -27,8 +42,10 @@ export async function startSigner(log: (s: string) => void = (s) => console.erro
  * make the decision cite everything it served that turn.
  */
 export const ipcControl = (head: () => Promise<bigint>, agentKey: LocalAccount, acct: Hex): ControlApi => ({
-  recall: async (query, limit, turn) =>
-    (await call(paths().socket, { type: "recall", query, ...(limit ? { limit } : {}), ...(turn ? { turn } : {}) })) as Array<{ id: string; cls: string; body: string }>,
+  recall: async (query, limit, turn) => {
+    if (!turn) throw new Error("recall needs the turn it is for");
+    return (await call(paths().socket, await signRequest(agentKey, acct, { type: "recall", query, ...(limit ? { limit } : {}), turn }))) as Array<{ id: string; cls: string; body: string }>;
+  },
   submit: async (blob: Blob) => (await call(paths().socket, { type: "submit", blob: blob as never })) as { id: Id16; txHash: Hex },
   propose: async (proposal: ProposalMsg, readSet: Id16[], turn: Id16) =>
     (await call(paths().socket, await signRequest(agentKey, acct, { type: "propose", proposal: { ...proposal }, readSet, turn }), 300_000)) as DecisionMsg,

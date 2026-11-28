@@ -7,7 +7,7 @@ import { createServer, request as httpRequest, type Server as HttpServer } from 
 import { bytesToHex, createTestClient, erc20Abi, getAddress, http, keccak256, parseEther, toBytes, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { laneRegistryAbi } from "@tyrell/chain";
-import { Kind, Lane, signEnvelope } from "@tyrell/core";
+import { Kind, Lane, signEnvelope, signRequest } from "@tyrell/core";
 import { anchorDomain } from "@tyrell/control";
 import { call } from "@tyrell/ipc";
 import { decryptKeystore, readKeystore } from "@tyrell/storage";
@@ -54,6 +54,7 @@ beforeAll(async () => {
     QIE_RPC_URLS: `${anvil.url},${anvil.url}`,
     TYRELL_API_PORT: String(apiPort),
     TYRELL_API_HOSTS: "tunnel.example",
+    TYRELL_DIGEST_MIN_MS: "1500",
     NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --disable-warning=ExperimentalWarning`,
   };
 }, 60_000);
@@ -334,9 +335,12 @@ describe("tyrell CLI on anvil", () => {
   }, 600_000);
 
   it("NFR-08 caps check, signer-leak drill (reverted on-chain) and the evidence list", () => {
-    const caps = json(tyrell("check", "caps", "--max", "20").out) as { ok: boolean; worstCaseDailyLoss: string };
+    const caps = json(tyrell("check", "caps", "--max", "20").out) as { ok: boolean; worstCaseDailyLoss: string; worstCaseAcrossMidnight: string; vaultBalance: string };
     expect(caps.ok).toBe(true);
     expect(caps.worstCaseDailyLoss).toMatch(/^5 /); // vault cap 5 per day
+    // caps reset at UTC midnight, so two days' caps can go back to back: twice the cap, but never more than the balance
+    const units = (x: string) => Number(x.split(" ")[0]);
+    expect(units(caps.worstCaseAcrossMidnight)).toBe(Math.min(10, units(caps.vaultBalance)));
     expect(tyrell("check", "caps", "--max", "1").code).toBe(4);
     const drill = json(tyrell("drill", "signer-leak").out);
     expect(drill).toMatchObject({ status: "reverted" });
@@ -374,6 +378,34 @@ describe("tyrell CLI on anvil", () => {
     expect(v.token.symbol).toBe("tUSD");
     expect((await fetch(`http://127.0.0.1:${apiPort}/api/view`, { method: "POST", headers: auth })).status).toBe(404);
     expect((await fetch(`http://127.0.0.1:${apiPort}/api/other`, { headers: auth })).status).toBe(404);
+  });
+
+  it("M2, M3, L5, L6: control's socket guards decrypted reads, recall, the sentinel's seeds and digests", async () => {
+    const pass = readFileSync(join(homeDir, "pass"), "utf8").trim();
+    const keyOf = (role: string) => privateKeyToAccount(bytesToHex(decryptKeystore(readKeystore(join(homeDir, "keys", `${role}.json`)), pass)));
+    const cfg = json(readFileSync(join(homeDir, "config.json"), "utf8")) as { deploymentFile: string };
+    const acct = (json(readFileSync(cfg.deploymentFile, "utf8")) as { acct: `0x${string}` }).acct;
+    const sock = join(homeDir, "control.sock");
+    const [user, agent, wallet] = [keyOf("user"), keyOf("agent"), keyOf("wallet")];
+    const signed = (k: ReturnType<typeof keyOf>, req: Record<string, unknown>) => signRequest(k, acct, req) as Promise<never>;
+    // M2: the whole view (decrypted bodies) and incident summaries: the user key only
+    await expect(call(sock, { type: "view" } as never)).rejects.toThrow(/invalid request/);
+    await expect(call(sock, await signed(agent, { type: "view" }))).rejects.toThrow(/not the active user key/);
+    expect(await call(sock, await signed(user, { type: "view" }))).toMatchObject({ v: 1 });
+    await expect(call(sock, await signed(wallet, { type: "incidents" }))).rejects.toThrow(/not the active user key/);
+    // L5: recall is Steward's, for a turn
+    await expect(call(sock, { type: "recall", query: "rent" } as never)).rejects.toThrow(/invalid request/);
+    await expect(call(sock, await signed(user, { type: "recall", query: "rent", turn: `0x${"0".repeat(31)}1` }))).rejects.toThrow(/not the active agent key/);
+    expect(await call(sock, await signed(agent, { type: "recall", query: "rent", turn: `0x${"0".repeat(31)}1` }))).toEqual(expect.any(Array));
+    // M3: the sentinel's key never quarantines a payee or a hash, and never suspends anyone
+    await expect(call(sock, await signed(wallet, { type: "quarantine", seed: { type: "source", ref: LANDLORD }, reason: "auto" }))).rejects.toThrow(/may not quarantine a payee/);
+    await expect(call(sock, await signed(wallet, { type: "quarantine", seed: { type: "source", ref: keccak256(toBytes("a src hash")) }, reason: "auto" }))).rejects.toThrow(/may only seed an address/);
+    // L6: a digest is the user's, and not on a loop
+    const head = json(tyrell("status").out).head as string;
+    await expect(call(sock, await signed(agent, { type: "digest", head }))).rejects.toThrow(/not the active user key/);
+    await call(sock, await signed(user, { type: "digest", head }));
+    await expect(call(sock, await signed(user, { type: "digest", head }))).rejects.toThrow(/moments ago/);
+    await new Promise((r) => setTimeout(r, 1_600));
   });
 
   it("everything still rebuilds to the same digest", () => {

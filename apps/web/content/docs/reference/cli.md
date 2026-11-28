@@ -17,6 +17,7 @@ Each command runs as one process and loads only the keys it is allowed (see [Arc
 | [`deploy`](#tyrell-deploy) | Foundry deployer | No |
 | [`probe`](#tyrell-probe) | none | No |
 | [`keys migrate`](#tyrell-keys-migrate) | every role's passphrase | No |
+| [`keys next`](#tyrell-keys-next-and-keys-promote) / [`keys promote`](#tyrell-keys-next-and-keys-promote) | that role's passphrase (run as its own OS user) | No |
 | [`control start`](#tyrell-control-start) | control, submitter, data | — |
 | [`signer start`](#tyrell-signer-start) | signer | No |
 | [`steward <task>`](#tyrell-steward) | agent | Yes |
@@ -108,6 +109,10 @@ Re-runs the QIE network probe (`scripts/probe.ts`: RPCs, log windows, fees, EVM 
 
 Adds the role MAC (`tyrell.mac`) to keystores written by an older Tyrell, which are otherwise refused. It opens each role's key with that role's passphrase, so run it as a user who can read them all, once, before splitting the files across OS users. Prints `migrated` or `already bound` per role.
 
+### tyrell keys next and keys promote
+
+For a rotation where each role has its own OS user, so the human's CLI never opens another role's passphrase: as that role's user, `tyrell keys next --role <role>` writes `keys/<role>.next.json` and prints its address; the human runs `tyrell revoke --lane <role> --rotate --new-key <address>`; once it is on-chain, the role's user runs `tyrell keys promote --role <role>` (the old file moves to `keys/retired/`) and restarts the process. A pending `*.next.json` counts as that role's key in every process's isolation check.
+
 ## Processes
 
 ### tyrell control start
@@ -124,7 +129,7 @@ Refuses to start unless each lane has exactly one active key. Stops cleanly on S
 
 ### tyrell signer start
 
-Starts the vault signer on `signer.sock`. It pays only requests signed by the active control key, for a decision id never paid before, before the request's deadline (60 seconds after control signs it), that simulate cleanly. It answers with the transaction hash as soon as the transaction is broadcast; control waits for the receipt. No options.
+Starts the vault signer on `signer.sock` (mode `TYRELL_SIGNER_SOCKET_MODE`, else `TYRELL_SOCKET_MODE`, else 600). It pays only requests signed by the active control key, for a decision that key has already anchored on-chain and that was never paid before, before the request's deadline (60 seconds after control signs it), that simulate cleanly. It signs the transaction locally, re-checks the deadline, records it in `signer-journal.json`, broadcasts it once and answers with the hash and nonce; control waits for the receipt. Refusals before broadcasting start with `NOT_SENT`. Every 15 seconds (`TYRELL_SIGNER_WATCH_MS`) it marks settled payments and replaces one still unmined a minute after its deadline with a same-nonce 0-value transaction. No options.
 
 ### tyrell steward
 
@@ -258,7 +263,8 @@ Revokes or rotates a lane key from QIE Wallet (owner). Serves a local page for t
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--lane <role>` | required | `user`, `agent`, `wallet` or `control` |
-| `--rotate` | off | Generate a new key (`keys/<role>.next.json`) and register it in the same transaction |
+| `--rotate` | off | Generate a new key (`keys/<role>.next.json`) and register it in the same transaction (this opens that role's passphrase; see `--new-key`) |
+| `--new-key <address>` | none | With `--rotate`: register this key, created by `tyrell keys next --role <lane>` as that role's own OS user; this process then never opens the role's passphrase or key file, and the role's user runs `keys promote` afterwards |
 | `--reason <text>` | `suspected compromise` | Recorded on-chain |
 | `--port <port>` | `0` (random) | Local port for the page |
 
@@ -285,13 +291,13 @@ Exits with code 3 if any variant fails.
 
 ### tyrell check caps
 
-Computes the worst-case daily loss: the minimum of the vault-wide daily cap, the sum of active payees' daily caps and the vault balance.
+Computes the worst-case daily loss: the minimum of the vault-wide daily cap, the sum of active payees' daily caps and the vault balance. Caps reset at UTC midnight (calendar days, not a rolling 24 hours), so it also computes the worst case across midnight: twice those caps, capped by the balance. `ok` judges that figure.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--max <units>` | `20` | The most you accept losing in a day, in token units |
 
-Prints `vaultBalance`, `vaultDailyCap`, `payeeDailyCaps`, `worstCaseDailyLoss`, `limit` and `ok`. Exits with code 4 if not ok.
+Prints `vaultBalance`, `vaultDailyCap`, `payeeDailyCaps`, `worstCaseDailyLoss`, `worstCaseAcrossMidnight`, `limit` and `ok`. Exits with code 4 if not ok.
 
 ### tyrell drill signer-leak
 
@@ -317,7 +323,7 @@ Prints, from control: `head`, `digest`, `memories`, `classes`, `quarantined`, th
 tyrell show <memoryId> [--forensic]
 ```
 
-Prints one memory's envelope, verification result, class and lineage. `--forensic` also shows excluded (quarantined or unverified) memories.
+Prints one memory's envelope, verification result, class and lineage. `--forensic` also shows excluded (quarantined or unverified) memories; that request is signed with the user key, as are `incidents`, `snapshot` (the view) and `verify` (the digest).
 
 ### tyrell snapshot
 
@@ -391,9 +397,9 @@ Commands for the [agents network](/docs/agents/overview). Every write is an **ow
 | `network cancel-withdrawal <agentId>` | | Keep the bond after all |
 | `network report <agentId>` | `--evidence <ref>` (required), `--category <n>` (`1`) | Approve and file a report (categories: 1 payment manipulation, 2 impersonation, 3 spam, 4 non-delivery, 5 other) |
 | `network contest <reportId>` | | Approve and contest a report against your agent |
-| `network finalize <reportId>` | | Close an uncontested report after the window: the reporter's bond back, no penalty |
+| `network finalize <reportId>` | | Close a report nobody contested and the arbiter did not rule on, after the contest and ruling windows: the reporter's bond back, no penalty |
 | `network lapse <reportId>` | | Close a contested report the arbiter did not rule on in time: both bonds back |
-| `network resolve <reportId>` | `--uphold` | Arbiter only: decide a contested report (default: dismiss) |
+| `network resolve <reportId>` | `--uphold` | Arbiter only: decide a report, contested or (after the contest window, within the ruling window) not (default: dismiss, which costs the reporter their bond) |
 | `network appeal <agentId>` | `--evidence <ref>` (required) | Ask the arbiter to lift your agent's ban |
 | `network unban <agentId>` | `--reason <text>` (required) | Arbiter only: lift a ban |
 | `network set-arbiter <address>` | | Network owner (council) only: replace the arbiter |
@@ -412,4 +418,4 @@ Commands for the [agents network](/docs/agents/overview). Every write is an **ow
 | 1 | Any error |
 | 2 | `verify`: digests differ |
 | 3 | `attack run`: at least one variant failed |
-| 4 | `check caps`: worst-case daily loss exceeds `--max` |
+| 4 | `check caps`: the worst case across UTC midnight exceeds `--max` |

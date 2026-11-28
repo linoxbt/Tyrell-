@@ -95,8 +95,12 @@ export const utcDay = (timestamp: bigint): bigint => timestamp / SECONDS_PER_DAY
 const block = (code: BlockCode, reason: string, payeeId?: Hex): Verdict =>
   payeeId ? { decision: "BLOCK", code, reasons: [reason], payeeId } : { decision: "BLOCK", code, reasons: [reason] };
 
-/** Labels compare after trim and ASCII lower-casing only: a homoglyph such as "landIord" does not match. */
-const normLabel = (s: string): string => s.trim().toLowerCase();
+/**
+ * Labels compare after trimming ASCII spaces and tabs and lower-casing ASCII A-Z only (L3). Nothing
+ * else is folded: a homoglyph such as "landIord", a Kelvin sign for K, a BOM or an ideographic space
+ * all leave the label different, so they do not match.
+ */
+const normLabel = (s: string): string => s.replace(/^[ \t]+|[ \t]+$/g, "").replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
 
 /**
  * Rules R0-R4: everything that does not need a simulation. Control runs this first, simulates the

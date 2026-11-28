@@ -104,8 +104,10 @@ export class Steward {
     const recall = async (query: string, limit?: number) => {
       const room = MAX_READ_SET - readSet.size;
       if (room <= 0) return `(this turn has already read ${MAX_READ_SET} memories, the most one turn may read; work with those)`;
-      const rows = await this.o.control.recall(query, limit ?? this.o.recallLimit ?? 8, turn);
-      // Only what fits is shown, so readSet is exactly what the model saw and never exceeds the cap.
+      // Ask for no more rows than fit, so every row control returns (and records as served to this turn,
+      // L5) is shown to the model, and readSet never exceeds the cap.
+      const rows = await this.o.control.recall(query, Math.min(limit ?? this.o.recallLimit ?? 8, room), turn);
+      // Rows already read do not count against the room; anything beyond it is still never shown.
       const shown = rows.filter((r) => readSet.has(r.id as Id16) || readSet.size < MAX_READ_SET);
       for (const r of shown) readSet.add(r.id as Id16);
       return shown.map((r) => memoryLine(r.cls, r.id, r.body)).join("\n") || "(no memories found)";

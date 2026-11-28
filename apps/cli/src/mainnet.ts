@@ -9,6 +9,9 @@ import { account, clients, deployment, home, readConfig } from "./config.js";
 /**
  * NFR-08: the most the vault can lose in one UTC day, whatever happens to every key but the owner's,
  * is min(vault-wide daily cap, sum of active payees' daily caps), and that goes only to registered payees.
+ * Caps reset at UTC midnight (calendar days, not a rolling 24 hours), so a leaked key can spend one day's
+ * caps just before midnight and the next day's just after: up to twice the daily figure within seconds.
+ * `ok` judges that worst case, not the single-day one.
  */
 export async function capsCheck(maxUnits = "20") {
   const c = readConfig();
@@ -24,7 +27,9 @@ export async function capsCheck(maxUnits = "20") {
   ]);
   const active = payees.filter((p) => p.active && !p.suspended && p.token.toLowerCase() === d.token.toLowerCase());
   const sumDaily = active.reduce((a, p) => a + p.capPerDay, 0n);
-  const worst = [globalCap, sumDaily, balance].reduce((a, b) => (b < a ? b : a));
+  const min = (...xs: bigint[]) => xs.reduce((a, b) => (b < a ? b : a));
+  const worst = min(globalCap, sumDaily, balance);
+  const worstAcrossMidnight = min(2n * globalCap, 2n * sumDaily, balance);
   const limit = parseUnits(maxUnits, decimals);
   const fmt = (x: bigint) => `${formatUnits(x, decimals)} ${symbol}`;
   return {
@@ -33,8 +38,9 @@ export async function capsCheck(maxUnits = "20") {
     vaultDailyCap: fmt(globalCap),
     payeeDailyCaps: active.map((p) => ({ label: p.label, addr: p.addr, capPerTx: fmt(p.capPerTx), capPerDay: fmt(p.capPerDay) })),
     worstCaseDailyLoss: fmt(worst),
+    worstCaseAcrossMidnight: fmt(worstAcrossMidnight),
     limit: fmt(limit),
-    ok: worst <= limit,
+    ok: worstAcrossMidnight <= limit,
   };
 }
 

@@ -18,7 +18,7 @@ pnpm tyrell ingest scan --from 1234 # one pass from a given block
 pnpm tyrell incidents               # incidents recorded by control
 ```
 
-The worker holds only the wallet lane key. It remembers the last scanned block in `TYRELL_HOME/ingest-state.json`, saved after every window, so an interrupted scan resumes where it stopped; the first scan starts at the deployment block.
+The worker holds only the wallet lane key. It remembers the last scanned block in `TYRELL_HOME/ingest-state.json`, saved after every window, so an interrupted scan resumes where it stopped; the first scan starts at the deployment block. A log range the node refuses (too many results, a timeout) is split in two and each half read on its own, down to a single block. Each observation's memory id is derived from the event it describes (its transaction and log index), and one already anchored is not written again, so retrying a window after a later failure never duplicates memories or spends gas twice; reporting an incident and the automatic seed are retried on their own (both are idempotent). The automatic seed names the matched address only, never a payee, the vault or the token, and never suspends a payee.
 
 ## What it observes
 
@@ -38,7 +38,7 @@ Each event is handled on its own, so one malicious event cannot stop the sentine
 
 ### Metadata fetching
 
-Metadata is attacker-controlled, so fetching is bounded: `data:`, `https:` and `ipfs:` URIs only (IPFS through `https://ipfs.io` by default), at most 64 KB, 5-second timeout, no redirects, and no private, loopback, link-local or CGNAT addresses (checked after DNS resolution). Token names are clipped to 512 characters and symbols to 64, and every body is cut to fit 8,192 bytes (by bytes, so multi-byte text cannot overflow it). Everything returned is stored verbatim as untrusted text and never interpreted.
+Metadata is attacker-controlled, so fetching is bounded: `data:`, `https:` and `ipfs:` URIs only (IPFS through `https://ipfs.io` by default), at most 64 KB, 5-second timeout, no redirects, and no private, loopback, link-local or CGNAT addresses, including IPv6 forms that reach them (IPv4-mapped and -compatible, NAT64, 6to4, Teredo, unique- and site-local), checked after DNS resolution. Token names are clipped to 512 characters and symbols to 64, and every body is cut to fit 8,192 bytes (by bytes, so multi-byte text cannot overflow it). Everything returned is stored verbatim as untrusted text and never interpreted.
 
 Every observation is signed as a wallet-lane `observation` memory with its `src` (ERC-20, NFT, transfer or MCP), submitted to control in batches of up to 20, and only then scored.
 

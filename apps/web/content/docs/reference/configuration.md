@@ -21,9 +21,12 @@ Tyrell is configured with a few files in `TYRELL_HOME` and environment variables
 | `keys/attacker.json` | `attack run` | The attack set's attacker key |
 | `api-token` | `control start` (first start) | Bearer token for control's read-only view API (mode 600) |
 | `deployment-<chainId>.json` | `deploy` | Contract addresses, start block, owner, account id, token |
-| `projection.sqlite` | `control start`, `rebuild` | Projection cache, recall index, incidents |
+| `projection.sqlite` | `control start`, `rebuild` | Projection cache, recall index, incidents; it holds decrypted bodies, so it (and its WAL files) is created mode 600 |
+| `ipc-nonces.json` | `control start` | Accepted request nonces, kept until they expire so a restart cannot reopen a replay (mode 600) |
+| `signer-journal.json` | `signer start` | Every payment the signer signed, written before it is broadcast; answers control's `status` questions (mode 600) |
 | `blobs/` | `control start` with `--store dir` | Sealed blobs |
-| `control.sock`, `signer.sock` | `control start`, `signer start` | Unix sockets (mode 600, or `TYRELL_SOCKET_MODE`) |
+| `control.sock`, `signer.sock` | `control start`, `signer start` | Unix sockets (mode 600, or `TYRELL_SOCKET_MODE` / `TYRELL_SIGNER_SOCKET_MODE`) |
+| `keys/<role>.next.json` | `revoke --rotate`, or `keys next --role <role>` | A pending rotation's new key; it counts as that role's key in the isolation check |
 | `ingest-state.json` | `ingest` | Last scanned block, saved after every window |
 | `blocklist.json` | You | JSON array of addresses to block |
 | `evidence.json` | `drill signer-leak` | Evidence transactions |
@@ -89,7 +92,10 @@ Keystores are Web3 Secret Storage files (version 3) with a second MAC that binds
 | `TYRELL_API_PORT` | `7878` | Port of the read-only view API on `127.0.0.1`; `0` disables it |
 | `TYRELL_API_HOSTS` | none | Extra `Host` names the view API accepts besides `127.0.0.1`, `localhost` and `[::1]` (comma-separated, exact), for a tunnel in front of it. It still listens on `127.0.0.1` only and still needs the token |
 | `TYRELL_API_TOKEN` | the contents of `TYRELL_HOME/api-token` | Bearer token the view API requires (`Authorization: Bearer <token>`). The file is created with a random token, mode 600, on first start |
-| `TYRELL_SOCKET_MODE` | `600` | Octal mode of `control.sock`. With one OS user per process, use `660` and a shared group; any permission for other users is refused |
+| `TYRELL_SOCKET_MODE` | `600` | Octal mode of `control.sock` (and of `signer.sock` unless `TYRELL_SIGNER_SOCKET_MODE` is set). With one OS user per process, use `660` and a shared group; any permission for other users is refused |
+| `TYRELL_SIGNER_SOCKET_MODE` | `TYRELL_SOCKET_MODE`, else `600` | Octal mode of `signer.sock`: control must be able to connect, so with separate OS users use `660` and a group control and the signer share |
+| `TYRELL_SIGNER_WATCH_MS` | `15000` | How often the signer checks its unsettled payments, and cancels one still unmined a minute after its deadline |
+| `TYRELL_DIGEST_MIN_MS` | `5000` | Minimum time between two `digest` requests (`tyrell verify`); each is a full-history read on two endpoints |
 | `TYRELL_LOW_GAS` | `0.05` | `tyrell status` warns when the submitter has less than this much QIEV3 for gas |
 | `TYRELL_CONSOLE_URL` | `http://localhost:3000` | Console base URL that `tyrell blast` prints and opens |
 
@@ -128,8 +134,10 @@ Each scan reads at most 200 transfer events (the rest are summarised in one obse
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `TYRELL_API_URL` | unset | Control's read-only view API, for live mode, for example `http://127.0.0.1:7878`. Server-side only |
+| `SESSION_SECRET` | unset | Signs the console's sign-in cookies (HMAC-SHA256); at least 32 characters, e.g. `openssl rand -hex 32`. Without it nobody can sign in (the API answers 503). Server-side only; changing it signs everyone out |
+| `TYRELL_API_URL` | unset | Control's read-only view API, for example `http://127.0.0.1:7878`. The console serves it only to the signed-in owner of that deployment; without it the console says no deployment is connected. Server-side only |
 | `TYRELL_API_TOKEN` | unset | Sent as `Authorization: Bearer <token>` to `TYRELL_API_URL`. Control refuses requests without it |
+| `TYRELL_OWNER_RPC_URL` | QIE's public RPCs for the deployment's chain | Where the server reads `LaneRegistry.owner()` to decide who may see the console. Set it for a chain without a public RPC (a local chain) or a private node |
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | unset | Reown project id; enables Reown AppKit. Without it the site uses plain browser wallets (EIP-6963). Inlined at build time |
 | `NEXT_PUBLIC_WALLET_MODE` | by project id | `reown` forces AppKit (browser wallets only, no relay, when there is no project id); `injected` forces plain browser wallets |
 | `FORTYTWO_API_KEY` | unset | The playground's live AI demo (also any `LLM_*` settings). Without it the demo replays recorded runs. Set a spend limit on the key |

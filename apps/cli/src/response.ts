@@ -8,6 +8,7 @@ import type { BlastRadius, Blob, Id16 } from "@tyrell/core";
 import { llmFromEnv, signRequest } from "@tyrell/core";
 import { laneRegistryAbi, readLedger, type Deployment } from "@tyrell/chain";
 import { call, type SeedSpecMsg } from "@tyrell/ipc";
+import { userCall } from "./commands.js";
 import { anchorDomain } from "@tyrell/control";
 import { IngestWorker, LlmJudge, type Incident, type McpReader } from "@tyrell/ingest";
 import { encryptKeystore, keystoreAddress, newSecret, writeKeystore } from "@tyrell/storage";
@@ -140,7 +141,10 @@ export async function quarantineCmd(seed: SeedSpecMsg, reason: string, yes: bool
   // may make control quarantine (S-6).
   checkKeyIsolation("cli");
   const d = deployment(readConfig());
-  return call(paths().socket, await signRequest(account("cli", "user"), d.acct, { type: "quarantine", seed, reason }));
+  const r = (await call(paths().socket, await signRequest(account("cli", "user"), d.acct, { type: "quarantine", seed, reason }))) as { seedId: number; notSuspended?: Array<{ payeeId: Hex; error: string }> };
+  // L7: the seed is live, but a payee at that address could not be suspended: say so plainly
+  for (const n of r.notSuspended ?? []) log(`WARNING: seed #${r.seedId} is active, but payee ${n.payeeId} could NOT be suspended (${n.error}). It can still be paid until you remove it: tyrell payee remove <label>`);
+  return r;
 }
 
 /** Blast radius as a Mermaid graph (the static fallback for the web view, spec section 18 cut order). */
@@ -157,7 +161,7 @@ export function mermaid(b: BlastRadius): string {
 }
 
 export const blast = (seedId: number) => call(paths().socket, { type: "blast", seedId }) as Promise<BlastRadius>;
-export const incidents = () => call(paths().socket, { type: "incidents" });
+export const incidents = () => userCall({ type: "incidents" });
 
 // ------------------------------------------------------------------ revoke and rotate
 
@@ -167,7 +171,18 @@ const LANE_OF: Record<string, number> = { user: 1, agent: 2, wallet: 3, control:
  * The owner transaction that revokes a lane key, or rotates it to a freshly generated key written to
  * keys/<role>.next.json (FR-15). Revocation is independent of quarantine (I-9).
  */
-export async function revokeTxs(c: PublicClient, d: Deployment, role: string, rotate: boolean, reason: string): Promise<{ txs: OwnerTx[]; oldKey: Address; newKey?: Address }> {
+export async function revokeTxs(
+  c: PublicClient,
+  d: Deployment,
+  role: string,
+  rotate: boolean,
+  reason: string,
+  /**
+   * L7: the new key's address, when that role's own OS user created it (`tyrell keys next --role <role>`).
+   * Then this process never opens the role's passphrase or key file.
+   */
+  presetNewKey?: Address,
+): Promise<{ txs: OwnerTx[]; oldKey: Address; newKey?: Address }> {
   const lane = LANE_OF[role];
   if (!lane) throw new Error("--lane user | agent | wallet | control");
   const oldKey = await c.readContract({ address: d.laneRegistry, abi: laneRegistryAbi, functionName: "activeKey", args: [lane] });
@@ -175,9 +190,7 @@ export async function revokeTxs(c: PublicClient, d: Deployment, role: string, ro
   if (!rotate) {
     return { oldKey, txs: [{ label: `Revoke the ${role} lane key ${oldKey}`, to: d.laneRegistry, data: encodeFunctionData({ abi: laneRegistryAbi, functionName: "revokeLaneKey", args: [oldKey, reason] }) }] };
   }
-  const next = join(paths().keys, `${role}.next.json`);
-  if (!existsSync(next)) writeKeystore(next, encryptKeystore(newSecret(), passphrase(role), { role, evm: true, ...(process.env.TYRELL_SCRYPT_N ? { n: Number(process.env.TYRELL_SCRYPT_N) } : {}) }));
-  const newKey = keystoreAddress(next);
+  const newKey = presetNewKey ? getAddress(presetNewKey) : (createNextKey(role), keystoreAddress(join(paths().keys, `${role}.next.json`)));
   return {
     oldKey,
     newKey,
@@ -185,14 +198,32 @@ export async function revokeTxs(c: PublicClient, d: Deployment, role: string, ro
   };
 }
 
-/** After the rotation is on-chain: retire the old key file and make the new one current. */
-export async function finishRotation(c: PublicClient, d: Deployment, role: string, newKey: Address): Promise<void> {
-  const active = await c.readContract({ address: d.laneRegistry, abi: laneRegistryAbi, functionName: "activeKey", args: [LANE_OF[role]!] });
-  if (active.toLowerCase() !== newKey.toLowerCase()) throw new Error(`lane ${role} is not yet on ${newKey}`);
+/**
+ * keys/<role>.next.json: a new key for `role`, encrypted with that role's passphrase. Run it as the
+ * role's own OS user (`tyrell keys next --role <role>`) so no other process opens that passphrase (L7).
+ */
+export function createNextKey(role: string): Address {
+  const next = join(paths().keys, `${role}.next.json`);
+  if (!existsSync(next)) writeKeystore(next, encryptKeystore(newSecret(), passphrase(role), { role, evm: true, ...(process.env.TYRELL_SCRYPT_N ? { n: Number(process.env.TYRELL_SCRYPT_N) } : {}) }));
+  return keystoreAddress(next);
+}
+
+/** As the role's own OS user, after the rotation is on-chain: retire the old key file, make the new one current. */
+export function promoteNextKey(role: string): void {
   const retired = join(paths().keys, "retired");
   mkdirSync(retired, { recursive: true, mode: 0o700 });
   renameSync(paths().key(role as never), join(retired, `${role}-${Date.now()}.json`));
   renameSync(join(paths().keys, `${role}.next.json`), paths().key(role as never));
+}
+
+/**
+ * After the rotation is on-chain: retire the old key file and make the new one current (or, when the
+ * role's own user holds the files, `filesOwnedElsewhere`, leave them to `tyrell keys promote`).
+ */
+export async function finishRotation(c: PublicClient, d: Deployment, role: string, newKey: Address, filesOwnedElsewhere = false): Promise<void> {
+  const active = await c.readContract({ address: d.laneRegistry, abi: laneRegistryAbi, functionName: "activeKey", args: [LANE_OF[role]!] });
+  if (active.toLowerCase() !== newKey.toLowerCase()) throw new Error(`lane ${role} is not yet on ${newKey}`);
+  if (!filesOwnedElsewhere) promoteNextKey(role);
   const addrs = JSON.parse(readFileSync(paths().addresses, "utf8")) as Record<string, Address>;
   addrs[role] = newKey;
   writeFileSync(paths().addresses, JSON.stringify(addrs, null, 2) + "\n");

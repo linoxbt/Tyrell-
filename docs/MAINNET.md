@@ -38,11 +38,15 @@ that owns only its keys and passphrases:
 
 Keep every file `chmod 600`; a key, passphrase or token file readable by its group or others is refused.
 Point a process at its passphrase with `KEYSTORE_PASSPHRASE_FILE_<ROLE>` if it lives outside `pass.d`.
-Give `control.sock` group access with `TYRELL_SOCKET_MODE=660` and a group shared by the process users;
-requests that make control act are signed by the caller's lane key either way.
+Give `control.sock` group access with `TYRELL_SOCKET_MODE=660` and a group shared by the process users,
+and `signer.sock` with `TYRELL_SIGNER_SOCKET_MODE=660` and a group control and the signer share (control
+must reach it); requests that make control act are signed by the caller's lane key either way.
+To rotate a lane key without opening that role's passphrase elsewhere: as the role's user,
+`tyrell keys next --role <lane>`; as the human, `tyrell revoke --lane <lane> --rotate --new-key <address>`;
+then, as the role's user, `tyrell keys promote --role <lane>`.
 
 Send a little QIEV3 for gas (a few cents' worth each; contracts/GAS.md: a full deploy is about 6.5M gas,
-the agents network another 8.3M, an anchor about 95k) to:
+the agents network another 9.1M, an anchor about 95k) to:
 
 | Address | Why |
 | --- | --- |
@@ -69,7 +73,8 @@ Verified source on all four contracts is a submission requirement.
 
 Only if you run the agents network on mainnet and nobody has deployed it yet. On chain 1990 the script
 uses QUSDC bonds and the real QIE ID record store (`0x8777d01d509D0eA71FB38F88F79867da558d5018`) and
-refuses anything else, and the council address is required:
+refuses anything else, and the council address is required: it must be a contract (a multisig) and not the
+arbiter, so the council can really replace a compromised arbiter:
 
 ```sh
 pnpm tyrell network deploy --arbiter <arbiter> --admin <council multisig> --account tyrell-deployer

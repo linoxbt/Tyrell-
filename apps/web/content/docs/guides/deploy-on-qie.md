@@ -98,7 +98,7 @@ pnpm tyrell signer start &      # vault signer key only
 pnpm tyrell ingest start &      # wallet key only
 ```
 
-Control refuses to start unless each lane has exactly one active key. On testnet and mainnet every process also refuses to start if it can open another role's key, so run each one as its own OS user that owns only its own key and passphrase files (see [Architecture](/docs/get-started/architecture#processes-and-keys)); with one OS user per process, set `TYRELL_SOCKET_MODE=660` and give the process users a shared group so they can reach `control.sock`. On a single-user test machine, `TYRELL_INSECURE_SHARED_KEYS=1` turns both checks off, at the cost of key separation.
+Control refuses to start unless each lane has exactly one active key. On testnet and mainnet every process also refuses to start if it can open another role's key, so run each one as its own OS user that owns only its own key and passphrase files (see [Architecture](/docs/get-started/architecture#processes-and-keys)); with one OS user per process, set `TYRELL_SOCKET_MODE=660` and give the process users a shared group so they can reach `control.sock`, and `TYRELL_SIGNER_SOCKET_MODE=660` with a group control and the signer share for `signer.sock`. On a single-user test machine, `TYRELL_INSECURE_SHARED_KEYS=1` turns both checks off, at the cost of key separation.
 
 Control prints where its view API token is (`TYRELL_HOME/api-token`). The console needs it for live data:
 

@@ -40,7 +40,8 @@ export type SeedSpecMsg = z.infer<typeof SeedSpecMsg>;
 /**
  * A lane key's signature over a request (S-6; see @tyrell/core requestAuth). Required on the requests
  * that make control act: propose (agent lane), incident (wallet lane), quarantine (user lane, or the
- * wallet lane for an automatic source seed). Read-only requests carry none.
+ * wallet lane for an automatic source seed); and on the reads that return decrypted or hostile content
+ * or cost a full-history read: recall (agent), view, incidents, forensic show and digest (user).
  */
 export const RequestAuthMsg = z
   .object({ by: addr, nonce: id16, expires: z.number().int().positive(), sig: z.string().regex(/^0x[0-9a-fA-F]{130}$/) })
@@ -52,23 +53,29 @@ export const Request = z.discriminatedUnion("type", [
   z.object({ type: z.literal("submit"), blob }),
   z.object({ type: z.literal("submitBatch"), blobs: z.array(blob).min(1).max(20) }),
   z.object({ type: z.literal("status") }),
-  /** `turn`: Steward's turn, so control can check its proposals cite everything it was served. */
-  z.object({ type: z.literal("recall"), query: z.string().max(512), limit: z.number().int().min(1).max(32).optional(), turn: id16.optional() }),
-  z.object({ type: z.literal("show"), id: z.string().regex(/^0x[0-9a-f]{32}$/), forensic: z.boolean().optional() }),
+  /**
+   * Steward's recall, signed by the agent key, for its `turn` (L5): control records exactly the rows it
+   * returns as served to that turn, so a proposal's decision cites everything the model was shown.
+   */
+  z.object({ type: z.literal("recall"), query: z.string().max(512), limit: z.number().int().min(1).max(32).optional(), turn: id16, auth: RequestAuthMsg }),
+  /** One memory; `forensic` (excluded memories' bodies) needs the user key's signature (M2). */
+  z.object({ type: z.literal("show"), id: z.string().regex(/^0x[0-9a-f]{32}$/), forensic: z.boolean().optional(), auth: RequestAuthMsg.optional() }),
   z.object({ type: z.literal("refresh") }),
   /** Steward: a payment proposal, with the turn's readSet set by the runtime (I-3). */
   z.object({ type: z.literal("propose"), proposal: Proposal, readSet: z.array(id16).max(256), turn: id16, auth: RequestAuthMsg }),
   /** Ingest: a sentinel incident (detection only proposes). */
   z.object({ type: z.literal("incident"), incident: z.record(z.unknown()), auth: RequestAuthMsg }),
-  z.object({ type: z.literal("incidents") }),
+  /** Incident summaries hold hostile text: user key only (M2). */
+  z.object({ type: z.literal("incidents"), auth: RequestAuthMsg }),
   /** CLI or ingest auto-quarantine: preview, or seed with the control key. */
   z.object({ type: z.literal("quarantine"), seed: SeedSpecMsg, reason: z.string().min(1).max(2000), evidence: z.unknown().optional(), preview: z.boolean().optional(), auth: RequestAuthMsg.optional() }),
   z.object({ type: z.literal("blast"), seedId: z.number().int().nonnegative() }),
-  /** The web view's document (read-only). */
-  z.object({ type: z.literal("view") }),
+  /** The whole view document, decrypted bodies included: user key only (M2). */
+  z.object({ type: z.literal("view"), auth: RequestAuthMsg }),
   /** Human CLI: a user-signed ledger action that control only relays as a transaction. */
   z.object({ type: z.literal("ledger"), action: z.enum(LEDGER_ACTIONS), message: z.record(z.unknown()), signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/) }),
-  z.object({ type: z.literal("digest"), head: z.string().regex(/^\d+$/) }),
+  /** A full-history rebuild at `head`: user key only, and rate-limited (L6). */
+  z.object({ type: z.literal("digest"), head: z.string().regex(/^\d+$/), auth: RequestAuthMsg }),
 ]);
 export type Request = z.infer<typeof Request>;
 

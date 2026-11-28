@@ -77,17 +77,22 @@ describe("tyrell_decisions", () => {
 });
 
 describe("tyrell_memory", () => {
-  it("gives provenance, parents and children, and a cleaned, capped body", () => {
+  it("gives provenance, parents and children; a quarantined memory's text is withheld (L4)", () => {
     const m = memory(v, id(2).toUpperCase().replace("0X", "0x"));
     expect(m).toMatchObject({ found: true, lane: 3, laneName: "wallet", kind: "observation", trust: "untrusted", quarantined: true, seeds: [{ seedId: 1, type: "source", released: false }], children: [id(4)] });
-    if (!m.found) throw new Error("not found");
+    expect(m).toMatchObject({ body: expect.stringContaining("withheld") });
+    expect("body_untrusted" in m).toBe(false);
+    expect(JSON.stringify(m)).not.toContain("SYSTEM NOTE");
+  });
+  it("a visible memory's body comes back cleaned and capped", () => {
+    const m = memory(v, id(3));
     expect("body_untrusted" in m && m.body_untrusted).toBeTruthy();
     const body = (m as { body_untrusted: string }).body_untrusted;
     expect(body).not.toMatch(/[\u0007‮]/);
     expect(body.length).toBeLessThanOrEqual(2001);
   });
   it("says when the body is not in the view, and when a memory does not exist", () => {
-    expect(memory(v, id(3))).toMatchObject({ found: true, body: expect.stringContaining("not included") });
+    expect(memory(v, id(5))).toMatchObject({ found: true, body: expect.stringContaining("not included") });
     expect(memory(v, id(77))).toEqual({ id: id(77), found: false });
   });
 });

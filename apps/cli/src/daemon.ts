@@ -6,7 +6,7 @@ import type { Id16 } from "@tyrell/core";
 import { call, serve, type Request } from "@tyrell/ipc";
 import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
 import { networks } from "@tyrell/chain";
-import { Control, Payments, Quarantine, RequestGuard, ServedLedger, viewDocument, type BuiltProjection, type SeedSpec, type SignedPayRequest } from "@tyrell/control";
+import { Control, FileNonceStore, Payments, Quarantine, RequestGuard, ServedLedger, Unauthorized, viewDocument, type BuiltProjection, type SeedSpec, type SignedPayRequest, type SignerStatus } from "@tyrell/control";
 import { Lane, type RequestAuth } from "@tyrell/core";
 import type { SeedSpecMsg } from "@tyrell/ipc";
 import { ProjectionDb } from "@tyrell/storage";
@@ -44,7 +44,7 @@ function summary(p: BuiltProjection) {
  * `tyrell control start`: the control process. Holds the control, submitter and data keys only,
  * listens on a Unix socket for lane processes, and refreshes the projection on a timer.
  */
-export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => void } = {}): Promise<Daemon> {
+export async function startDaemon(o: { refreshMs?: number; reconcileMs?: number; log?: (s: string) => void } = {}): Promise<Daemon> {
   const log = o.log ?? ((s: string) => console.error(s));
   const foreign = checkKeyIsolation("control");
   if (foreign.length) log(`warning: control can open ${foreign.length} key(s) of other roles (allowed on a local chain only); run each process as its own OS user with its own passphrase`);
@@ -63,7 +63,8 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
     clients: cs,
     controlKey: account("control", "control"),
     signerAddress: addresses.signer!,
-    signer: (r: SignedPayRequest) => call(paths().signerSocket, r) as Promise<{ txHash: `0x${string}` }>,
+    signer: (r: SignedPayRequest) => call(paths().signerSocket, r) as Promise<{ txHash: `0x${string}`; nonce?: number }>,
+    signerStatus: (decisionId) => call(paths().signerSocket, { type: "status", decisionId }, 15_000) as Promise<SignerStatus>,
   });
   const quarantine = new Quarantine({ control, clients: cs, controlKey: account("control", "control"), submitter, rpc: c.rpcs[0]!, store, dataKey: dk });
   const seedSpec = (m: SeedSpecMsg): SeedSpec =>
@@ -90,9 +91,13 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
       incidents: db.incidents(),
     });
 
-  const guard = new RequestGuard(d, cs[0]!);
+  const guard = new RequestGuard(d, cs[0]!, Date.now, new FileNonceStore(paths().ipcNonces));
   const served = new ServedLedger();
   const signedBy = (req: Request, lanes: Lane[]) => guard.check(req as unknown as Record<string, unknown> & { auth?: RequestAuth }, lanes);
+  // A digest is a full-history read on two endpoints: one at a time, at most one every 5 s (L6).
+  let digestBusy = false;
+  let digestAt = 0;
+  const DIGEST_EVERY_MS = Number(process.env.TYRELL_DIGEST_MIN_MS ?? 5_000);
 
   const handler = async (req: Request): Promise<unknown> => {
     switch (req.type) {
@@ -124,9 +129,11 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
         };
       }
       case "recall": {
+        // Steward's own key asks, for its turn; every row returned is what the model is shown (L5).
+        await signedBy(req, [Lane.Agent]);
         await control.refresh(); // recall must see the latest anchors and the latest quarantine
         const rows = db.search(req.query, req.limit ?? 8);
-        if (req.turn) served.add(req.turn, rows.map((r) => r.id));
+        served.add(req.turn, rows.map((r) => r.id));
         return rows;
       }
       case "propose": {
@@ -141,6 +148,7 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
         log(`incident: score ${String(req.incident.score)} source ${String(req.incident.source)} (${String((req.incident.rules as string[] | undefined)?.join(", "))})`);
         return { recorded: true };
       case "incidents":
+        await signedBy(req, [Lane.User]); // incident summaries quote hostile text (M2)
         return db.incidents();
       case "quarantine": {
         const spec = seedSpec(req.seed);
@@ -151,14 +159,23 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
         // The user may seed anything; the sentinel (wallet lane) only its automatic source seeds (S-6).
         const { lane } = await signedBy(req, req.seed.type === "source" ? [Lane.User, Lane.Wallet] : [Lane.User]);
         if (lane === Lane.Wallet) {
+          // M3: a wallet-lane seed names an address the sentinel saw (a token or a sender), never a payee,
+          // the vault or the deployment's token, and it never suspends a payee: only the user does that.
+          const ref = req.seed.type === "source" ? req.seed.ref.toLowerCase() : "";
+          if (!/^0x[0-9a-f]{40}$/.test(ref)) throw new Unauthorized("the wallet key may only seed an address");
+          const p = control.projection ?? (await control.refresh());
+          const protectedAddrs = new Set([d.guardedVault, d.token, d.tyrellLedger, d.memoryAnchor, d.laneRegistry, ...p.snapshot.ledger.payees.map((x) => x.addr)].map((x) => x.toLowerCase()));
+          if (protectedAddrs.has(ref)) throw new Unauthorized("the wallet key may not quarantine a payee, the vault, the token or a Tyrell contract");
           const existing = await quarantine.covering(spec);
           if (existing !== undefined) return { seedId: existing, skipped: "an active quarantine already covers this source" };
+          return quarantine.seed(spec, req.reason, req.evidence ?? {}, { suspendPayees: false });
         }
         return quarantine.seed(spec, req.reason, req.evidence ?? {});
       }
       case "blast":
         return quarantine.blast(req.seedId);
       case "view":
+        await signedBy(req, [Lane.User]); // the whole document, decrypted bodies included (M2)
         return view(await control.refresh());
       case "ledger":
         return control.relayLedger(req.action, req.message, req.signature as `0x${string}`);
@@ -168,6 +185,7 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
         if (!m) throw new Error(`unknown memory ${req.id}`);
         const visible = m.cls !== "unverified" && !m.quarantined;
         if (!visible && !req.forensic) return { id: m.id, cls: m.cls, quarantined: m.quarantined, note: "excluded; use --forensic to see it" };
+        if (!visible) await signedBy(req, [Lane.User]); // excluded bodies: the user only (M2)
         const r = p.results.find((x) => x.id === m.id);
         return {
           id: m.id,
@@ -186,8 +204,16 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
         };
       }
       case "digest": {
-        const p = await control.projectionAt(BigInt(req.head)); // never rewinds the live state (B-9)
-        return { head: p.head.toString(), digest: p.digest, document: p.document };
+        await signedBy(req, [Lane.User]);
+        if (digestBusy || Date.now() - digestAt < DIGEST_EVERY_MS) throw new Error("a digest was computed moments ago; try again shortly");
+        digestBusy = true;
+        try {
+          const p = await control.projectionAt(BigInt(req.head)); // never rewinds the live state (B-9)
+          return { head: p.head.toString(), digest: p.digest, document: p.document };
+        } finally {
+          digestBusy = false;
+          digestAt = Date.now();
+        }
       }
     }
   };
@@ -223,12 +249,22 @@ export async function startDaemon(o: { refreshMs?: number; log?: (s: string) => 
     log(`control: read-only web API on http://127.0.0.1:${apiPort}/api/view (Authorization: Bearer <${paths().apiToken}>)`);
   }
   const timer = setInterval(() => void control.refresh().catch((e: Error) => log(`refresh failed: ${e.message}`)), o.refreshMs ?? 15_000);
+  // H1: payments whose outcome is unknown are settled from the chain and the signer's journal.
+  const reconciler = setInterval(
+    () =>
+      void payments
+        .reconcile()
+        .then((done) => done.forEach((x) => log(`payment ${x.decisionId}: settled ${x.outcome}`)))
+        .catch((e: Error) => log(`reconcile failed: ${e.message}`)),
+    o.reconcileMs ?? 30_000,
+  );
   log(`control: listening on ${paths().socket}`);
   return {
     control,
     server,
     stop: async () => {
       clearInterval(timer);
+      clearInterval(reconciler);
       http?.close();
       await new Promise<void>((r) => server.close(() => r()));
       db.close();

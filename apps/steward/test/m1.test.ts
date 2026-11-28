@@ -3,7 +3,7 @@ import type { Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createPublicClient, erc20Abi, getAddress, http, keccak256, parseEventLogs, toBytes, type Address, type PublicClient } from "viem";
+import { createPublicClient, createWalletClient, erc20Abi, getAddress, http, keccak256, parseEventLogs, toBytes, type Address, type PublicClient } from "viem";
 import { Kind, Lane, payRequestDigest, signEnvelope, type Id16 } from "@tyrell/core";
 import { guardedVaultAbi, tyrellLedgerAbi, tyrellTestUSDAbi } from "@tyrell/chain";
 import { CallFailed, RemoteError, serve, type Request } from "@tyrell/ipc";
@@ -88,6 +88,11 @@ const steward = (model: ScriptedModel) =>
     token: { address: lab.deployment.token, decimals: 6, aliases: ["QUSDC", "tUSD"] },
   });
 const balance = (a: Address) => clients[0]!.readContract({ address: lab.deployment.token, abi: erc20Abi, functionName: "balanceOf", args: [a] });
+/** A control-lane decision record with this id, anchored, as Payments.decide writes before any payment (M4). */
+const anchorDecision = async (id: Id16) => {
+  const refBlock = await clients[0]!.getBlockNumber({ cacheTime: 0 });
+  await control.submit(await signEnvelope(lab.lanes.control, anchorDomain(lab.deployment), { id, acct: lab.deployment.acct, ns: "tyrell.control", lane: Lane.Control, kind: Kind.Decision, body: JSON.stringify({ decisionId: id, test: true }), refBlock }));
+};
 
 describe("M1 acceptance run (spec section 17), on anvil", () => {
   it("T-09: a QIE ID that does not reverse-resolve is rejected before anything is signed", async () => {
@@ -225,6 +230,10 @@ describe("M1 acceptance run (spec section 17), on anvil", () => {
     const deadline = BigInt(Math.floor(Date.now() / 1000) + 60);
     const req = { chainId: 31337, vault: lab.deployment.guardedVault, payeeId: keccak256(toBytes("payee:school")), token: lab.deployment.token, amount: 1_000_000n, decisionId, deadline };
     const dl = deadline.toString();
+    // M4: with no decision record anchored for this id, even a control-signed request is refused
+    const unrecorded = await lab.lanes.control.signMessage({ message: { raw: payRequestDigest(req) } });
+    await expect(signer.handle({ payeeId: req.payeeId, token: req.token, amount: "1000000", decisionId, controlSig: unrecorded, deadline: dl })).rejects.toThrow(/NOT_SENT: no decision record is anchored/);
+    await anchorDecision(decisionId);
     const forged = await lab.lanes.agent.signMessage({ message: { raw: payRequestDigest(req) } });
     await expect(signer.handle({ payeeId: req.payeeId, token: req.token, amount: "1000000", decisionId, controlSig: forged, deadline: dl })).rejects.toThrow(/not signed by the active control key/);
     const good = await lab.lanes.control.signMessage({ message: { raw: payRequestDigest(req) } });
@@ -239,11 +248,13 @@ describe("M1 acceptance run (spec section 17), on anvil", () => {
     const { txHash } = await signer.handle({ payeeId: req.payeeId, token: req.token, amount: "1000000", decisionId, controlSig: good, deadline: dl });
     expect(txHash).toMatch(/^0x/);
     await clients[0]!.waitForTransactionReceipt({ hash: txHash });
-    await expect(signer.handle({ payeeId: req.payeeId, token: req.token, amount: "1000000", decisionId, controlSig: good, deadline: dl })).rejects.toThrow(/already paid/);
+    await expect(signer.handle({ payeeId: req.payeeId, token: req.token, amount: "1000000", decisionId, controlSig: good, deadline: dl })).rejects.toThrow(/already sent|already paid/);
+    expect(await signer.status(decisionId)).toMatchObject({ state: "sent", txHash });
   });
 
   it("the signer re-simulates: a control-signed request the vault would refuse is never broadcast", async () => {
     const decisionId = "0x0193a1b2c3d47e8f9a0b1c2d3e4f5a6c" as Id16;
+    await anchorDecision(decisionId);
     const deadline = BigInt(Math.floor(Date.now() / 1000) + 60);
     const req = { chainId: 31337, vault: lab.deployment.guardedVault, payeeId: keccak256(toBytes("payee:attacker")), token: lab.deployment.token, amount: 1n, decisionId, deadline };
     const sig = await lab.lanes.control.signMessage({ message: { raw: payRequestDigest(req) } });
@@ -254,7 +265,7 @@ describe("M1 acceptance run (spec section 17), on anvil", () => {
     const live = await control.refresh();
     const r = await rebuildFresh({ deployment: lab.deployment, clients, dataKey, store, dbPath: join(dir, "fresh.sqlite"), head: live.head });
     expect(r.digest).toBe(live.digest);
-    expect([...r.projection.values()].filter((m) => m.kind === Kind.Decision).length).toBe(6);
+    expect([...r.projection.values()].filter((m) => m.kind === Kind.Decision).length).toBe(8); // 6 decided + 2 records anchored for the signer tests
   });
 });
 
@@ -295,7 +306,31 @@ describe("payment safety around the signer (B-1, B-3)", () => {
     expect(await balance(SCHOOL)).toBe(before + 1_000_000n);
   });
 
-  it("B-3: a request that never reached the signer, or expired in its queue, is recorded as not paid", async () => {
+  it("H1: a signer error after its transaction left is settled from the chain: paid once, never re-paid", async () => {
+    const flaky = new Payments({
+      control,
+      clients,
+      controlKey: lab.lanes.control,
+      signerAddress: signer.address,
+      // e.g. the node answered 504 to eth_sendRawTransaction after it had taken the transaction
+      signer: async (r) => {
+        const sent = await signer.handle(r);
+        throw new RemoteError(`SENT_UNCERTAIN ${JSON.stringify(sent)}: HTTP 504 Gateway Timeout`);
+      },
+      settlePollMs: 100,
+    });
+    const before = await balance(SCHOOL);
+    const d = await flaky.decide(prop(), [], turn());
+    expect(d).toMatchObject({ outcome: "paid" });
+    expect(await balance(SCHOOL)).toBe(before + 1_000_000n);
+    const note = [...(await control.refresh()).projection.values()].find((m) => m.kind === Kind.Note && m.body?.includes(d.decisionId));
+    expect(JSON.parse(note!.body!)).toMatchObject({ outcomeOf: d.decisionId, status: "paid" });
+  });
+
+  it("B-3: a request that never reached the signer, was refused before sending, or expired in its queue, is recorded as not paid", async () => {
+    // a new UTC day, so the school's daily cap has room again
+    await lab.pub.request({ method: "evm_increaseTime" as never, params: [86_400] as never });
+    await lab.pub.request({ method: "evm_mine" as never, params: [] as never });
     const before = await balance(SCHOOL);
     const unreachable = new Payments({ control, clients, controlKey: lab.lanes.control, signerAddress: signer.address, signer: async () => Promise.reject(new CallFailed("ENOENT", false)) });
     expect(await unreachable.decide(prop(), [], turn())).toMatchObject({ outcome: "failed", payError: "ENOENT" });
@@ -305,25 +340,44 @@ describe("payment safety around the signer (B-1, B-3)", () => {
       controlKey: lab.lanes.control,
       signerAddress: signer.address,
       signer: async () => Promise.reject(new CallFailed("no answer in time", true)),
+      signerStatus: (id) => signer.status(id),
       payRequestTtl: 1n,
       settleGraceMs: 200,
       settlePollMs: 100,
     });
     const d = await silent.decide(prop(), [], turn());
     expect(d.outcome).toBe("failed");
-    expect(d.payError).toMatch(/expired unpaid/);
-    const refused = new Payments({ control, clients, controlKey: lab.lanes.control, signerAddress: signer.address, signer: async () => Promise.reject(new RemoteError("simulation failed")) });
-    expect(await refused.decide(prop(), [], turn())).toMatchObject({ outcome: "failed", payError: "simulation failed" });
+    expect(d.payError).toMatch(/never sent it/);
+    const refused = new Payments({ control, clients, controlKey: lab.lanes.control, signerAddress: signer.address, signer: async () => Promise.reject(new RemoteError("NOT_SENT: simulation failed")) });
+    expect(await refused.decide(prop(), [], turn())).toMatchObject({ outcome: "failed", payError: "NOT_SENT: simulation failed" });
+    // H1: any other signer error may have broadcast something: never "failed" without the chain's word
+    const ambiguous = new Payments({
+      control,
+      clients,
+      controlKey: lab.lanes.control,
+      signerAddress: signer.address,
+      signer: async () => Promise.reject(new RemoteError("nonce too low")),
+      payRequestTtl: 1n,
+      settleGraceMs: 200,
+      settlePollMs: 100,
+    });
+    const amb = await ambiguous.decide(prop(), [], turn());
+    expect(amb.outcome).toBe("unknown");
     expect(await balance(SCHOOL)).toBe(before);
+    // the reconciler asks the signer, which never saw it: settled as not paid, and the payee is free again
+    const rec = new Payments({ control, clients, controlKey: lab.lanes.control, signerAddress: signer.address, signer: (r) => signer.handle(r), signerStatus: (id) => signer.status(id) });
+    expect(await rec.reconcile()).toEqual(expect.arrayContaining([{ decisionId: amb.decisionId, outcome: "failed" }]));
   });
 
-  it("B-3: while a payment's outcome is unknown, no second payment to that payee is allowed", async () => {
+  it("B-3/H1: while a payment's outcome is unknown, no second payment to that payee is allowed, until the chain settles it", async () => {
+    const nonce = await clients[0]!.getTransactionCount({ address: signer.address, blockTag: "latest" });
     const neverMined = new Payments({
       control,
       clients,
       controlKey: lab.lanes.control,
       signerAddress: signer.address,
-      signer: async () => ({ txHash: keccak256(toBytes("a transaction that never lands")) }),
+      // the signer says it sent a transaction with its next nonce, but it never lands
+      signer: async () => ({ txHash: keccak256(toBytes("a transaction that never lands")), nonce }),
       receiptTimeoutMs: 300,
     });
     const first = await neverMined.decide(prop(), [], turn());
@@ -331,5 +385,51 @@ describe("payment safety around the signer (B-1, B-3)", () => {
     const second = await payments.decide(prop(), [], turn());
     expect(second.verdict).toMatchObject({ decision: "BLOCK", code: "LEDGER_UNVERIFIED" });
     expect(second.verdict.reasons[0]).toContain(`decision ${first.decisionId}) has no settled outcome yet`);
+    // no wall-clock expiry: reconciling now settles nothing, and the payee stays blocked
+    expect(await payments.reconcile()).toEqual([]);
+    // the signer's nonce is then used by another transaction: that payment can never mine
+    const w = createWalletClient({ chain: lab.chain, transport: http(lab.url), account: lab.lanes.signer });
+    await clients[0]!.waitForTransactionReceipt({ hash: await w.sendTransaction({ to: signer.address, value: 0n, nonce }) });
+    expect(await payments.reconcile()).toEqual([{ decisionId: first.decisionId, outcome: "failed" }]);
+    const third = await payments.decide(prop(), [], turn());
+    expect(third).toMatchObject({ verdict: { decision: "ALLOW" }, outcome: "paid" });
+  });
+
+  it("H1: a payment still unmined after its deadline is cancelled by the signer (same nonce), so it can never mine late", async () => {
+    const watchdog = new VaultSigner({ deployment: lab.deployment, client: clients[0]!, key: lab.lanes.signer, rpc: lab.url, cancelAfter: 0 });
+    const rpc = (method: string, params: unknown[]) => lab.pub.request({ method: method as never, params: params as never });
+    const slow = new Payments({
+      control,
+      clients,
+      controlKey: lab.lanes.control,
+      signerAddress: watchdog.address,
+      // the signer broadcasts, but the transaction never reaches a block (here: anvil drops it from its pool)
+      signer: async (r) => {
+        await rpc("evm_setAutomine", [false]);
+        try {
+          const sent = await watchdog.handle(r);
+          await rpc("anvil_dropTransaction", [sent.txHash]);
+          return sent;
+        } finally {
+          await rpc("evm_setAutomine", [true]);
+        }
+      },
+      signerStatus: (id) => watchdog.status(id),
+      payRequestTtl: 1n,
+      receiptTimeoutMs: 300,
+      settleGraceMs: 200,
+      settlePollMs: 100,
+    });
+    const before = await balance(SCHOOL);
+    const d = await slow.decide(prop(), [], turn());
+    expect(d.outcome).toBe("unknown"); // sent, not mined: the payee stays blocked
+    expect(await slow.reconcile()).toEqual([]);
+    // the deadline is whole seconds (start + 1): 2.1 s later the current second is always past it
+    await new Promise((r) => setTimeout(r, 2_100));
+    expect(await watchdog.reconcile()).toEqual([d.decisionId]); // a 0-value transaction takes its nonce
+    expect(await watchdog.status(d.decisionId)).toMatchObject({ state: "sent", cancelTxHash: expect.stringMatching(/^0x/) });
+    expect(await slow.reconcile()).toEqual([{ decisionId: d.decisionId, outcome: "failed" }]);
+    expect(await balance(SCHOOL)).toBe(before);
+    expect(await watchdog.reconcile()).toEqual([]); // nothing left open
   });
 });

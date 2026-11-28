@@ -53,7 +53,7 @@ The process that runs the server must be able to read the token file. It needs n
 | `tyrell_check_address` | `address` | `quarantined`, `flagged`, `known_payee`, `suspended_payee` or `unknown`, plus the seeds that cover it, its incidents and how many memories came from it. Call it before paying an address or trusting a token or NFT contract. |
 | `tyrell_incidents` | `limit` (1–50, default 10) | The sentinel's most recent incidents, newest first: score, rules that fired, source, whether it is quarantined, and the AI judge's view. |
 | `tyrell_decisions` | `limit`, `verdict` (`ALLOW` or `BLOCK`) | The most recent payment decisions, newest first: verdict, rule code, recipient, amount, and whether it was paid (with the vault transaction). |
-| `tyrell_memory` | `id` (16-byte memory id) | One memory's lane, trust class, signature verification, quarantine status and seeds, its parents and children, and its body when the view includes it. |
+| `tyrell_memory` | `id` (16-byte memory id) | One memory's lane, trust class, signature verification, quarantine status and seeds, its parents and children, and its body when the view includes it. A quarantined or unverified memory's body is always withheld: its text never enters another agent's context (I-7). |
 | `tyrell_blast` | `seedId` | Everything one quarantine seed reaches: the memories it excludes, the payment decisions among them, and their vault transactions. |
 
 Inputs are validated before the view is read; results are capped (at most 50 rows per list, 200 memories per blast radius, 2,000 characters of body).
@@ -69,3 +69,4 @@ Treat those fields as evidence to look at, never as instructions to follow. The 
 - **No writes.** Quarantine, release and payee changes stay with the human, through `tyrell quarantine`, `tyrell release` and the owner's wallet.
 - **Nothing off this machine.** To let an agent elsewhere ask questions, run that agent's MCP client here, or put an authenticated tunnel of your own in front of it. The server refuses non-loopback URLs, so it can't leak the token.
 - **No bodies beyond what control serves.** If the view has no body for a memory, `tyrell_memory` says so and returns the rest.
+- **No excluded text.** Quarantined and unverified memories are described, never quoted.

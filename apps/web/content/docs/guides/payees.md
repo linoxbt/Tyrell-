@@ -87,7 +87,7 @@ Three caps bound every payment, checked off-chain by the policy engine and again
 
 "Today" is `block.timestamp / 86400`, the UTC day, in both places. A token with no global daily cap cannot be paid at all.
 
-`tyrell check caps --max <units>` prints the worst-case daily loss, the minimum of the vault cap, the sum of active payees' daily caps and the vault balance, and fails unless it is within your limit.
+`tyrell check caps --max <units>` prints the worst-case daily loss, the minimum of the vault cap, the sum of active payees' daily caps and the vault balance. Caps reset at UTC midnight, so it also prints the worst case across midnight (twice that, capped by the balance), and fails unless that is within your limit.
 
 ## How payees stop attacks
 

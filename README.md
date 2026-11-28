@@ -110,7 +110,7 @@ Details: [docs/agents](https://tyrell-mu.vercel.app/docs/agents/overview).
 | Check | Result |
 | --- | --- |
 | Phase 0 network probe | [PROBE.md](PROBE.md): 11 pass, 4 partial, 1 fallback; P-9 (wallet) and P-10 (Pinata) run by the owner |
-| Contracts | 147 Foundry tests: unit, fuzz (1,000 runs), invariants, and TypeScript-signed vectors; [GAS.md](contracts/GAS.md) |
+| Contracts | 167 Foundry tests: unit, fuzz (1,000 runs), invariants, deploy scripts, and TypeScript-signed vectors; [GAS.md](contracts/GAS.md) |
 | TypeScript | 292 tests, including real-browser wallet tests in both wallet modes; verifier, policy engine and agent helpers at 100% statement and branch coverage (enforced) |
 | Playground | 38 of 38 live checks in the browser on every visit |
 | M1 acceptance run | Passes on a local chain, in-process and across real processes |

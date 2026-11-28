@@ -65,6 +65,27 @@ describe("Steward runtime limits", () => {
     expect(replies.some((r) => r.includes("already read 64 memories"))).toBe(true);
   });
 
+  it("L5: Steward asks control for no more rows than it can show, so 'served' equals 'shown'", async () => {
+    let next = 0;
+    const asked: number[] = [];
+    // a control that honours the limit, as the real one does, and records what it served
+    const served = new Set<string>();
+    const { api, proposals } = fakeControl(() => []);
+    api.recall = async (_q, limit) => {
+      asked.push(limit ?? 0);
+      const rows = Array.from({ length: limit ?? 8 }, () => ({ id: id(++next), cls: "trusted", body: `memory ${next}` }));
+      rows.forEach((r) => served.add(r.id));
+      return rows;
+    };
+    const recalls = Array.from({ length: 6 }, (_, i) => () => useTool("recall_memories", { query: `q${i}`, limit: 16 }));
+    const model = new ScriptedModel([...recalls, () => useTool("propose_payment", { recipient: "0x00000000000000000000000000000000000000bb", amount: "1", token: "QUSDC", reason: "r" }), () => say("done")]);
+    const t = await steward(api, model).runTurn("read a lot");
+    expect(asked.every((n) => n >= 1)).toBe(true);
+    expect([...served].sort()).toEqual([...t.readSet].sort()); // every served row was shown, and no more
+    expect(served.size).toBeLessThanOrEqual(MAX_READ_SET);
+    expect(proposals[0]!.readSet).toHaveLength(served.size);
+  });
+
   it("perf 5: extra tool calls in one reply are not run, and proposals per turn are capped", async () => {
     const { api, proposals } = fakeControl(() => []);
     const pay = (i: number) => ({ id: `p${i}`, name: "propose_payment", arguments: JSON.stringify({ recipient: "0x00000000000000000000000000000000000000bb", amount: "1", token: "QUSDC", reason: `r${i}` }) });

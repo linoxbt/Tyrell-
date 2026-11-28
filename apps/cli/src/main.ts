@@ -9,7 +9,7 @@ import { deploy } from "./deploy.js";
 import { startDaemon } from "./daemon.js";
 import { rebuild, say, show, status, verifyDigest } from "./commands.js";
 import { payeeAdd, payeeList, payeeReinstate, payeeRemove, release, startSigner, stewardTurn } from "./agent.js";
-import { blast, finishRotation, incidents, ingestScan, mermaid, parseSeed, quarantineCmd, revokeTxs } from "./response.js";
+import { blast, createNextKey, finishRotation, incidents, ingestScan, mermaid, parseSeed, promoteNextKey, quarantineCmd, revokeTxs } from "./response.js";
 import { attackTable, runAttacks } from "./attacks.js";
 import { capsCheck, evidence, signerLeakDrill } from "./mainnet.js";
 import * as nw from "./network.js";
@@ -158,9 +158,23 @@ program
     }),
   );
 
-program
-  .command("keys")
-  .description("Key files")
+const keysCmd = program.command("keys").description("Key files");
+keysCmd
+  .command("next")
+  .description("Create keys/<role>.next.json for a rotation; run it as that role's own OS user, then `revoke --rotate --new-key <address>`")
+  .requiredOption("--role <role>", "user | agent | wallet | control")
+  .action(run(async (o: { role: string }) => console.log(createNextKey(o.role))));
+keysCmd
+  .command("promote")
+  .description("After a rotation is on-chain: retire the old key file and make keys/<role>.next.json current (as that role's own OS user)")
+  .requiredOption("--role <role>", "user | agent | wallet | control")
+  .action(
+    run(async (o: { role: string }) => {
+      promoteNextKey(o.role);
+      console.log(`keys/${o.role}.json is the new key; the old one is in keys/retired. Restart the ${o.role} process.`);
+    }),
+  );
+keysCmd
   .command("migrate")
   .description("Add the role MAC to keystores written by an older Tyrell (needs each role's passphrase)")
   .action(
@@ -349,18 +363,19 @@ program
   .description("Revoke or rotate a lane key from QIE Wallet (owner)")
   .requiredOption("--lane <role>", "user | agent | wallet | control")
   .option("--rotate", "register a freshly generated key in the same transaction")
+  .option("--new-key <address>", "with --rotate: the new key `tyrell keys next --role <lane>` printed as that role's own OS user (this process then never opens that role's passphrase)", addressArg)
   .option("--reason <text>", "recorded on-chain", "suspected compromise")
   .option("--port <port>", "local port", "0")
   .action(
-    run(async (o: { lane: string; rotate?: boolean; reason: string; port: string }) => {
+    run(async (o: { lane: string; rotate?: boolean; newKey?: Address; reason: string; port: string }) => {
       const c = readConfig();
       const d = deployment(c);
       const pub = clients(c)[0]!;
-      const r = await revokeTxs(pub, d, o.lane, !!o.rotate, o.reason);
+      const r = await revokeTxs(pub, d, o.lane, !!o.rotate, o.reason, o.newKey);
       // On a deployment linked to its agent, the agent's registered key must follow the agent lane key, or
       // payments (AGENT_KEY_MISMATCH) and agent memories (AgentKeyMismatch) stop: replace it in the same page.
       const linkedAgent = o.lane === "agent" && d.agentRegistry && d.agentId !== undefined ? BigInt(d.agentId) : undefined;
-      if (linkedAgent !== undefined && r.newKey) {
+      if (linkedAgent !== undefined && r.newKey && !o.newKey) {
         const next = privateKeyToAccount(loadKey(join(paths().keys, "agent.next.json"), passphrase("agent"), "agent"));
         const deadline = (await pub.getBlock()).timestamp + 3_600n;
         r.txs.push(nw.rotateAgentKeyTx(d, linkedAgent, next.address, deadline, await signAgentKeyRotation(next, d.chainId, d.agentRegistry!, linkedAgent, d.owner, deadline)));
@@ -376,10 +391,13 @@ program
       if (!r.newKey) server.close();
       if (r.newKey) {
         // the page stays open until the second transaction (the agent's key) is confirmed too
-        if (linkedAgent !== undefined) await nw.waitAgentKey(pub, d, linkedAgent, r.newKey);
+        if (linkedAgent !== undefined && !o.newKey) await nw.waitAgentKey(pub, d, linkedAgent, r.newKey);
         server.close();
-        await finishRotation(pub, d, o.lane, r.newKey);
-        console.log(`Rotated: ${o.lane} is now ${r.newKey}; the old key file is in keys/retired. Restart the ${o.lane} process.`);
+        await finishRotation(pub, d, o.lane, r.newKey, !!o.newKey);
+        if (o.newKey) {
+          console.log(`Rotated: ${o.lane} is now ${r.newKey}. As the ${o.lane} user, run \`tyrell keys promote --role ${o.lane}\` and restart the ${o.lane} process.`);
+          if (linkedAgent !== undefined) console.log(`This deployment is agent #${linkedAgent}: as the agent user, run \`tyrell agents rotate-consent\` and then \`tyrell agents rotate-key\` with its output.`);
+        } else console.log(`Rotated: ${o.lane} is now ${r.newKey}; the old key file is in keys/retired. Restart the ${o.lane} process.`);
         if (linkedAgent !== undefined) console.log(`Agent #${linkedAgent} now uses ${r.newKey} too (same limits, spend and record).`);
       } else {
         console.log(`Revoked ${r.oldKey}: MemoryAnchor refuses anything it signs from now on.`);
@@ -407,7 +425,7 @@ program
   .command("check")
   .description("Pre-funding checks")
   .command("caps")
-  .description("NFR-08: worst-case daily loss = min(vault cap, sum of payee daily caps, balance)")
+  .description("NFR-08: worst-case loss = min(vault cap, sum of payee daily caps, balance) per UTC day; ok judges twice that (caps reset at UTC midnight), capped by the balance")
   .option("--max <units>", "the most you accept losing in a day, in token units", "20")
   .action(
     run(async (o: { max: string }) => {
@@ -432,10 +450,10 @@ program
   .option("--include-bodies", "keep memory bodies, decision reasons and incident summaries in plain text (only for demo data you mean to publish)")
   .action(
     run(async (o: { out: string; includeBodies?: boolean }) => {
-      const { call } = await import("@tyrell/ipc");
       const { writeFileSync } = await import("node:fs");
       const { redactView } = await import("@tyrell/control");
-      const doc = (await call(paths().socket, { type: "view" })) as Parameters<typeof redactView>[0];
+      const { userCall } = await import("./commands.js");
+      const doc = (await userCall({ type: "view" })) as Parameters<typeof redactView>[0];
       writeFileSync(o.out, JSON.stringify(o.includeBodies ? doc : redactView(doc), null, 2) + "\n");
       console.log(`wrote ${o.out}${o.includeBodies ? " (with memory bodies in plain text)" : " (memory contents left out)"}`);
     }),
@@ -741,11 +759,11 @@ networkCmd
   .option("--port <port>", "local port", "0")
   .action(run(async (id: string, o: { evidence: string; category: string; port: string }) => ownerSend(nw.reportTxs(ctx().d, ctx().d.token, BigInt(id), Number(o.category), o.evidence), o.port)));
 networkCmd.command("contest <reportId>").description("Contest a report against your agent (matches the report bond)").option("--port <port>", "local port", "0").action(run(async (id: string, o: { port: string }) => ownerSend(nw.contestTxs(ctx().d, ctx().d.token, BigInt(id)), o.port)));
-networkCmd.command("finalize <reportId>").description("Close an uncontested report after the window (the reporter gets their bond back)").option("--port <port>", "local port", "0").action(run(async (id: string, o: { port: string }) => ownerSend([nw.finalizeTx(ctx().d, BigInt(id))], o.port)));
+networkCmd.command("finalize <reportId>").description("Close a report nobody contested and the arbiter did not judge, after the contest and ruling windows (the reporter gets their bond back)").option("--port <port>", "local port", "0").action(run(async (id: string, o: { port: string }) => ownerSend([nw.finalizeTx(ctx().d, BigInt(id))], o.port)));
 networkCmd.command("lapse <reportId>").description("Close a contested report the arbiter did not rule on in time").option("--port <port>", "local port", "0").action(run(async (id: string, o: { port: string }) => ownerSend([nw.lapseTx(ctx().d, BigInt(id))], o.port)));
 networkCmd
   .command("resolve <reportId>")
-  .description("Arbiter only: decide a contested report")
+  .description("Arbiter only: decide a report: a contested one, or (default judgment) one nobody contested, after the contest window and within the ruling window")
   .option("--uphold", "uphold (default: dismiss)")
   .option("--port <port>", "local port", "0")
   .action(run(async (id: string, o: { uphold?: boolean; port: string }) => ownerSend([nw.resolveTx(ctx().d, BigInt(id), !!o.uphold)], o.port)));

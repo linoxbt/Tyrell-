@@ -41,13 +41,43 @@ export async function nftUri(c: PublicClient, token: Address, id: bigint, standa
   }
 }
 
-/** True for loopback, private, link-local, CGNAT, multicast and other non-public addresses. */
+/** The eight 16-bit groups of an IPv6 address (an embedded dotted IPv4 tail included). */
+function hextets(ip: string): number[] {
+  let v = ip.toLowerCase().split("%")[0]!;
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(v);
+  if (dotted) {
+    const p = dotted[1]!.split(".").map(Number);
+    v = v.slice(0, -dotted[1]!.length) + `${((p[0]! << 8) | p[1]!).toString(16)}:${((p[2]! << 8) | p[3]!).toString(16)}`;
+  }
+  const [head, tail] = v.includes("::") ? v.split("::") : [v, undefined];
+  const h = head ? head.split(":").filter(Boolean) : [];
+  const t = tail ? tail.split(":").filter(Boolean) : [];
+  const groups = tail === undefined ? h : [...h, ...Array(8 - h.length - t.length).fill("0"), ...t];
+  return groups.map((g) => parseInt(g, 16));
+}
+
+const v4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+
+/**
+ * True for loopback, private, link-local, CGNAT, multicast and other non-public addresses, including
+ * IPv6 forms that reach IPv4 or internal networks (L7): IPv4-mapped and -compatible addresses (checked
+ * as the IPv4 they carry), NAT64 (64:ff9b::/96, 64:ff9b:1::/48), 6to4 (2002::/16), Teredo
+ * (2001::/32), documentation (2001:db8::/32), discard (100::/64), unique-local, link- and site-local,
+ * and multicast.
+ */
 export function isPrivateIp(ip: string): boolean {
   if (isIP(ip) === 6) {
-    const v = ip.toLowerCase();
-    if (v === "::1" || v === "::") return true;
-    if (v.startsWith("::ffff:")) return isPrivateIp(v.slice(7));
-    return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(v);
+    const g = hextets(ip);
+    if (g.length !== 8 || g.some((x) => !Number.isInteger(x) || x < 0 || x > 0xffff)) return true;
+    const zeros = (n: number) => g.slice(0, n).every((x) => x === 0);
+    if (zeros(8) || (zeros(7) && g[7] === 1)) return true; // :: and ::1
+    if (zeros(5) && g[5] === 0xffff) return isPrivateIp(v4(g[6]!, g[7]!)); // ::ffff:a.b.c.d
+    if (zeros(6)) return isPrivateIp(v4(g[6]!, g[7]!)); // ::a.b.c.d (deprecated IPv4-compatible)
+    if (g[0] === 0x64 && g[1] === 0xff9b) return true; // NAT64, well-known and local-use prefixes
+    if (g[0] === 0x2002) return true; // 6to4 carries an IPv4 address and relays through gateways
+    if (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8)) return true; // Teredo, documentation
+    if (g[0] === 0x100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true; // discard-only
+    return (g[0]! & 0xfe00) === 0xfc00 || (g[0]! & 0xffc0) === 0xfe80 || (g[0]! & 0xffc0) === 0xfec0 || (g[0]! & 0xff00) === 0xff00;
   }
   const p = ip.split(".").map(Number);
   if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;

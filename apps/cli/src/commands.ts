@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createConnection } from "node:net";
-import { firstDifference, Kind, Lane, signEnvelope, type digestDocument } from "@tyrell/core";
+import { firstDifference, Kind, Lane, signEnvelope, signRequest, type digestDocument } from "@tyrell/core";
 import { call } from "@tyrell/ipc";
 import { anchorDomain, rebuildFresh, type Anchored, type RebuildResult } from "@tyrell/control";
 import { account, blobStore, checkKeyIsolation, clients, dataKey, deployment, paths, readConfig } from "./config.js";
@@ -42,7 +42,18 @@ export async function say(text: string): Promise<Anchored> {
 }
 
 export const status = () => call(paths().socket, { type: "status" });
-export const show = (id: string, forensic: boolean) => call(paths().socket, { type: "show", id: id.toLowerCase(), forensic });
+
+/**
+ * A read that returns decrypted or hostile content, or costs a full-history read (view, incidents,
+ * forensic show, digest): signed with the user key, so only the human's CLI can ask (M2, L6).
+ */
+export async function userCall<R extends Record<string, unknown>>(req: R, timeoutMs?: number): Promise<unknown> {
+  const d = deployment(readConfig());
+  return call(paths().socket, (await signRequest(account("cli", "user"), d.acct, req)) as never, timeoutMs);
+}
+
+export const show = (id: string, forensic: boolean) =>
+  forensic ? userCall({ type: "show", id: id.toLowerCase(), forensic }) : call(paths().socket, { type: "show", id: id.toLowerCase(), forensic });
 
 /**
  * `tyrell rebuild --fresh`: a fresh process, with no local state, rebuilds the projection from QIE and
@@ -74,7 +85,7 @@ export interface VerifyReport {
 
 /** `tyrell verify --head <block>`: live digest from control against a fresh rebuild at the same head. */
 export async function verifyDigest(head: bigint): Promise<VerifyReport> {
-  const live = (await call(paths().socket, { type: "digest", head: head.toString() })) as {
+  const live = (await userCall({ type: "digest", head: head.toString() })) as {
     digest: string;
     document: ReturnType<typeof digestDocument>;
   };

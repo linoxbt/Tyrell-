@@ -12,11 +12,11 @@ Returned by the policy engine in a decision's verdict. Rules run in order; the f
 | Code | Rule | Cause | What to do |
 | --- | --- | --- | --- |
 | `CHAIN_UNAVAILABLE` | R0 | RPC endpoints unavailable or disagree (`CHAIN_INCONSISTENT`, below), or chain state could not be read at all | Check `config.json` has two working, different endpoints, and ideally a third; retry |
-| `LEDGER_UNVERIFIED` | R0 | Ledger or registry reads not verified on two endpoints; a memory in the turn's context is unverified or quarantined; spend figures are not for the current UTC day; the turn read more than 64 memories (a decision can cite at most 64); or an earlier payment to the same payee has no settled outcome yet | If the context was poisoned this is the intended outcome. An unsettled payment clears when control records its outcome (usually within 90 seconds), when the chain shows it paid, or after 10 minutes. Otherwise retry |
-| `BAD_RECIPIENT` | R1 | Not a canonical `0x` address with a valid checksum | Propose the exact checksummed address |
+| `LEDGER_UNVERIFIED` | R0 | Ledger or registry reads not verified on two endpoints; a memory in the turn's context is unverified or quarantined; spend figures are not for the current UTC day; the turn read more than 64 memories (a decision can cite at most 64); or an earlier payment to the same payee has no settled outcome yet | If the context was poisoned this is the intended outcome. An unsettled payment clears when the chain settles it (it paid, it reverted, or the signer's nonce for it was taken by another transaction) or the signer's journal shows it was never sent; control's reconciler checks every 30 seconds and the signer cancels a payment still unmined a minute after its deadline, so this usually clears within about two minutes. There is no time limit: until it is settled the payee stays blocked. Otherwise retry |
+| `BAD_RECIPIENT` | R1 | Not a `0x` address of 40 hex characters, or mixed case with an invalid EIP-55 checksum (all-lowercase carries no checksum and is accepted; R2 still needs the exact registered address) | Propose the exact address |
 | `UNKNOWN_RECIPIENT` | R2 | Not a registered payee | Add the payee with `tyrell payee add` if it is legitimate |
 | `PAYEE_SUSPENDED` | R2 | The payee is suspended by a quarantine seed | Investigate, then `tyrell payee reinstate <label>` |
-| `LABEL_MISMATCH` | R3 | The label does not name the payee at that address (labels compare after trim and ASCII lower-case only) | Use the exact label |
+| `LABEL_MISMATCH` | R3 | The label does not name the payee at that address (labels compare after trimming ASCII spaces and tabs and lower-casing ASCII A-Z only; any other character must match exactly) | Use the exact label |
 | `ASSET_MISMATCH` | R4 | The token is not the payee's token | Use the payee's token |
 | `OVER_CAP` | R4 | Amount is zero or above `capPerTx` | Lower the amount |
 | `OVER_DAILY_CAP` | R4 | Above the payee's daily cap or the vault's daily cap for the token | Wait for the next UTC day, or raise the cap deliberately |
@@ -120,29 +120,41 @@ Control rejects an envelope before anchoring when:
 | `signer 0x… is not the active <lane> key` | The signature is not from the active key of the claimed lane |
 | `only the control lane writes payment decisions` | A decision envelope from another lane |
 
-Control also refuses requests on `control.sock` that must be signed (`propose`, `incident`, and `quarantine` when not a preview):
+Control also refuses requests on `control.sock` that must be signed (`propose` and `recall`: agent key; `incident`: wallet key; `quarantine` when not a preview: user key, or the wallet key for an address seed; `view`, `incidents`, `show --forensic`, `digest`: user key):
 
 | Message | Cause |
 | --- | --- |
-| `unsigned request: control accepts this only signed by a lane key` | No `auth` on the request |
+| `invalid request: …` | A request that must be signed arrived without `auth` (or `recall` without its `turn`) |
+| `request is not signed` / `unsigned request: control accepts this only signed by a lane key` | No `auth` on the request |
 | `request expired` / `request expiry too far ahead` | The expiry is past, or more than about two minutes ahead |
 | `request signature does not match its sender` | The signature does not recover to `auth.by` |
 | `request replayed` | The nonce was used before |
 | `0x… is not the active <lane> key` | Signed by a key that is not the active key of a lane allowed for this request |
+| `the wallet key may only seed an address` | A sentinel seed naming a hash, a memory, a turn or a signer window |
+| `the wallet key may not quarantine a payee, the vault, the token or a Tyrell contract` | A sentinel seed naming a protected address (only the user may) |
+| `a digest was computed moments ago; try again shortly` | `tyrell verify` digests run one at a time, at most once every 5 seconds (`TYRELL_DIGEST_MIN_MS`) |
 
 ## Signer refusals
 
+Every refusal before anything is broadcast starts with `NOT_SENT:`; control records those as `failed` at once.
+
 | Message | Cause |
 | --- | --- |
-| `malformed pay request` | Schema validation failed |
-| `pay request expired` | Past the request's deadline (60 seconds after control signed it) |
-| `agent id does not match this deployment` | The request's agent id is not this deployment's agent |
-| `request not signed by the active control key (got 0x…)` | Not from control |
-| `decision already paid` / `decision already paid on-chain` | Replay of a decision id |
-| `simulation failed: …` | The exact `pay` call would revert now |
+| `NOT_SENT: malformed pay request` | Schema validation failed |
+| `NOT_SENT: pay request expired` | Past the request's deadline (60 seconds after control signed it), checked first and again right before broadcasting |
+| `NOT_SENT: agent id does not match this deployment` | The request's agent id is not this deployment's agent |
+| `NOT_SENT: request not signed by the active control key (got 0x…)` | Not from control |
+| `NOT_SENT: no decision record is anchored for this decision id` | Control has not anchored the decision (I-5) |
+| `NOT_SENT: the decision record for this id is not the control key's` | The anchored record is from another lane or key |
+| `NOT_SENT: decision already paid on-chain` | Replay of a decision id |
+| `NOT_SENT: simulation failed: …` | The exact call would revert now |
+| `NOT_SENT: could not check the request: …` | An RPC read failed before anything was signed |
+| `SENT_UNCERTAIN {"txHash","nonce"}: …` | The transaction was handed to the network but the answer is unclear (or this decision was already sent); control settles it from the chain |
 | `pay transaction 0x… reverted` | The transaction was sent but reverted |
+| `the signer's transaction (nonce N) was replaced or cancelled; nothing was paid` | Settled: the nonce was used by another transaction (for example the signer's own cancellation after the deadline) |
+| `the signer never sent it, and the request has expired` | Settled from the signer's journal after the deadline |
 
-A refusal becomes the decision's `payError`.
+A refusal becomes the decision's `payError`. If `tyrell quarantine` seeds a source but cannot suspend a payee at it, the seed stays active and the command prints a `WARNING` naming the payee, which can still be paid until you remove it.
 
 ## CLI errors
 
