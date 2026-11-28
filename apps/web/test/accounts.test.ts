@@ -267,6 +267,21 @@ describe("a hosted Tyrell account, created and used from the console", () => {
     expect((await api(`/api/service/accounts/${acc.id}/payees/school`, { as: owner, method: "POST", headers: json, body: "{}" })).status).toBe(404);
   });
 
+  it("an account archived while the console is open: the console moves on to creating an account", async () => {
+    const acc = svc.accounts.find((a) => a.owner === owner && a.status === "active")!;
+    const { page, close } = await signedInPage(owner);
+    try {
+      await page.goto(`${url}/console`);
+      await page.getByText("Verified memories").first().waitFor({ timeout: 30_000 });
+      acc.status = "archived";
+      await page.getByText("Create your Tyrell account").waitFor({ timeout: 45_000 });
+      expect(await page.getByText("Connect your Tyrell").count()).toBe(0);
+    } finally {
+      acc.status = "active";
+      await close();
+    }
+  }, 120_000);
+
   it("another wallet cannot see or act on the account, and the recorded run never appears in its console", async () => {
     const acc = svc.accounts.find((a) => a.owner === owner && a.status === "active")!;
     expect((await api(`/api/view?account=${acc.id}`, { as: other })).status).toBe(404);

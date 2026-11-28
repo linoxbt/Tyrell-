@@ -30,7 +30,7 @@ The console is behind **Sign-In with Ethereum**, checked by the server:
 | 401 | Not signed in | **Sign in to open your console** |
 | 403 `not-owner` | Signed in, but another wallet owns the deployment | **This wallet does not own the deployment** |
 | 404 `no-account` | With the hosted service: this wallet has no active account | **Create your Tyrell account** |
-| 404 `no-deployment` | Without the hosted service: no `TYRELL_API_URL` on the server | **No deployment is connected to this console** |
+| 404 `no-deployment` | Without the hosted service: no `TYRELL_API_URL` on the server | **Connect your Tyrell** (set one up with the CLI, then connect it) |
 | 503 | No `SESSION_SECRET` on the server | **Sign-in is not set up on this server** |
 
 The data is control's read-only API (`GET /api/view` on `127.0.0.1:7878`), proxied server-side with `TYRELL_API_TOKEN` as the bearer token. There is no demo fallback: the recorded run is on the playground. The console refreshes every 15 seconds while the tab is visible, pauses when you switch away, and refreshes again when you come back. The header shows the signed-in address and **Sign out**; disconnecting the wallet signs out too.

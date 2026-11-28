@@ -26,7 +26,7 @@ interface Acc {
   owner: Address;
   mode: "hosted" | "linked";
   chainId: number;
-  status: "draft" | "active";
+  status: "draft" | "active" | "archived";
   acct: `0x${string}`;
   addresses: Record<"user" | "agent" | "wallet" | "control" | "submitter" | "signer", Address>;
   deployment?: Record<string, unknown>;

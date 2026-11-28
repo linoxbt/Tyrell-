@@ -198,7 +198,7 @@ describe.skipIf(!ready)("the console is behind sign-in, and serves only the depl
 
       const p3 = await (await signedIn(b, url, lone.cookie)).newPage();
       await p3.goto(`${url}/console`);
-      await p3.getByText("No deployment is connected to this console").waitFor({ timeout: 20_000 });
+      await p3.getByText("Connect your Tyrell").waitFor({ timeout: 20_000 });
     });
   }, 120_000);
 });

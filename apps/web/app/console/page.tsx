@@ -25,6 +25,14 @@ export default function Console() {
   const viewEnabled = signedIn && (accounts.state === "no-service" || Boolean(active));
   const { view, error, status, reload } = useView(15_000, viewEnabled, active?.id);
 
+  // the account was archived or removed since the list loaded (the view answers 404): re-read the list, so
+  // the console moves on to "Create your Tyrell account" instead of a stale message
+  const stale = signedIn && accounts.state === "ready" && Boolean(active) && status === 404;
+  const reloadAccounts = accounts.reload;
+  useEffect(() => {
+    if (stale) reloadAccounts();
+  }, [stale, reloadAccounts]);
+
   const signOut = () => clearSession();
   const headerExtra = signedIn ? (
     <>
@@ -44,7 +52,8 @@ export default function Console() {
   else if (accounts.state === "loading") gate = <p className="text-muted">Loading…</p>;
   else if (accounts.state === "error") gate = <Notice title="The Tyrell service did not answer" signOut={signOut}>{accounts.error} Try again in a moment.</Notice>;
   else if (accounts.state === "ready" && !active) gate = <CreateAccount owner={auth.address} accounts={accounts.accounts} onDone={accounts.reload} signOut={signOut} />;
-  else if (status === 404) gate = <Notice title="No deployment is connected to this console" signOut={signOut}>This console is not pointed at a running Tyrell yet. Set it up on your machine, then point the console at it.</Notice>;
+  else if (stale) gate = <p className="text-muted">Loading…</p>;
+  else if (status === 404) gate = <Notice title="Connect your Tyrell" signOut={signOut}>This console shows a Tyrell deployment that you run. Set one up with the CLI, then connect it here; the guide walks through both steps.</Notice>;
   else if (status === 403) gate = <Notice title="This wallet does not own the deployment" signOut={signOut}>You signed in as <span className="mono">{short(auth.address, 6)}</span>, but the deployment this console serves belongs to another wallet. Sign in with its owner wallet.</Notice>;
 
   const app = <ConsoleApp view={view} {...(error && !view && !gate ? { error } : {})} {...(gate ? { gate } : {})} {...(headerExtra ? { headerExtra } : {})} />;
