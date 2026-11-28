@@ -11,6 +11,7 @@
     { "path": "apps/steward" },
     { "path": "apps/signer" },
     { "path": "apps/mcp" },
+    { "path": "apps/service" },
     { "path": "scripts" }
   ]
 }

@@ -1,10 +1,11 @@
-# One always-on Tyrell server: signer, control (with the hosted console's view API) and the sentinel.
-# The image holds code and an encrypted seed only; passphrases arrive as platform secrets (scripts/serve.ts).
+# The hosted Tyrell service: one gateway (apps/service) that runs every hosted account's signer, control and
+# sentinel. The image holds code only (and, optionally, an encrypted seed for the first account); every
+# passphrase is sealed under TYRELL_SERVICE_SECRET on the volume. See apps/web/content/docs/guides/hosted-service.md.
 FROM node:22-bookworm-slim
 RUN corepack enable
 WORKDIR /app
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 NEXT_TELEMETRY_DISABLED=1
 COPY . .
 RUN pnpm install --frozen-lockfile
-ENV TYRELL_HOME=/data/tyrell TYRELL_SEED_DIR=/app/seed
-CMD ["node_modules/.bin/tsx", "scripts/serve.ts"]
+ENV TYRELL_DATA_DIR=/data TYRELL_SEED_DIR=/app/seed
+CMD ["node_modules/.bin/tsx", "apps/service/src/main.ts"]

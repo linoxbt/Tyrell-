@@ -1,0 +1,22 @@
+{
+  "name": "@tyrell/service",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hosted Tyrell: one gateway that runs many accounts' signer, control and sentinel, and serves the web console",
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "bin": {
+    "tyrell-service": "./src/main.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tyrell/chain": "workspace:*",
+    "@tyrell/storage": "workspace:*",
+    "viem": "^2.21.0",
+    "zod": "^3.24.0"
+  }
+}

@@ -9,7 +9,7 @@ import { deploy } from "./deploy.js";
 import { startDaemon } from "./daemon.js";
 import { rebuild, say, show, status, verifyDigest } from "./commands.js";
 import { payeeAdd, payeeList, payeeReinstate, payeeRemove, release, startSigner, stewardTurn } from "./agent.js";
-import { blast, createNextKey, finishRotation, incidents, ingestScan, mermaid, parseSeed, promoteNextKey, quarantineCmd, revokeTxs } from "./response.js";
+import { blast, createNextKey, finishRotation, incidents, ingestScan, mermaid, parseSeed, promoteNextKey, quarantineCmd, quarantinePreview, revokeTxs } from "./response.js";
 import { attackTable, runAttacks } from "./attacks.js";
 import { capsCheck, evidence, signerLeakDrill } from "./mainnet.js";
 import * as nw from "./network.js";
@@ -349,9 +349,10 @@ program
   .option("--turn <id>", "every write from one Steward turn")
   .requiredOption("--reason <text>", "why; sealed and pinned, its CID goes on-chain")
   .option("--yes", "do not ask for confirmation")
+  .option("--preview", "print what the seed would reach (JSON) and seed nothing")
   .action(
-    run(async (o: { source?: string; memory?: string; signerWindow?: string; turn?: string; reason: string; yes?: boolean }) =>
-      print(await quarantineCmd(parseSeed(o), o.reason, !!o.yes)),
+    run(async (o: { source?: string; memory?: string; signerWindow?: string; turn?: string; reason: string; yes?: boolean; preview?: boolean }) =>
+      print(o.preview ? await quarantinePreview(parseSeed(o), o.reason) : await quarantineCmd(parseSeed(o), o.reason, !!o.yes)),
     ),
   );
 

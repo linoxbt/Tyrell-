@@ -126,9 +126,14 @@ export function parseSeed(o: { source?: string; memory?: string; signerWindow?: 
   return { type: "signer-window", signer: m[1]!, fromBlock: m[2]!, toBlock: m[3]! };
 }
 
+/** What a quarantine would reach, without seeding it (`tyrell quarantine --preview`). */
+export async function quarantinePreview(seed: SeedSpecMsg, reason: string) {
+  return (await call(paths().socket, { type: "quarantine", seed, reason, preview: true })) as { memories: number; decisions: number; vaultTxs: number; payeesSuspended: Hex[] };
+}
+
 /** `tyrell quarantine`: preview, confirm, then seed with the control key (FR-14). */
 export async function quarantineCmd(seed: SeedSpecMsg, reason: string, yes: boolean, log: (s: string) => void = (s) => console.error(s)) {
-  const pv = (await call(paths().socket, { type: "quarantine", seed, reason, preview: true })) as { memories: number; decisions: number; vaultTxs: number; payeesSuspended: Hex[] };
+  const pv = await quarantinePreview(seed, reason);
   log(`Preview: ${pv.memories} memories, ${pv.decisions} decisions, ${pv.vaultTxs} vault transactions${pv.payeesSuspended.length ? `, suspends ${pv.payeesSuspended.length} payee(s)` : ""}`);
   if (!yes) {
     if (!process.stdin.isTTY) throw new Error("not a terminal: pass --yes to confirm");
