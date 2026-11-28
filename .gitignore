@@ -15,3 +15,6 @@ contracts/broadcast/
 keys/
 contracts/deployments/31337.json
 contracts/deployments/network-31337.json
+
+# a deployment seed (encrypted keystores and blobs) is staged only for `railway up`, never committed
+/seed/

@@ -47,7 +47,12 @@ function summary(p: BuiltProjection) {
 export async function startDaemon(o: { refreshMs?: number; reconcileMs?: number; log?: (s: string) => void } = {}): Promise<Daemon> {
   const log = o.log ?? ((s: string) => console.error(s));
   const foreign = checkKeyIsolation("control");
-  if (foreign.length) log(`warning: control can open ${foreign.length} key(s) of other roles (allowed on a local chain only); run each process as its own OS user with its own passphrase`);
+  if (foreign.length)
+    log(
+      process.env.TYRELL_INSECURE_SHARED_KEYS === "1"
+        ? `warning: control can open ${foreign.length} key(s) of other roles; allowed only because TYRELL_INSECURE_SHARED_KEYS=1 (single-server layout)`
+        : `warning: control can open ${foreign.length} key(s) of other roles (allowed on a local chain only); run each process as its own OS user with its own passphrase`,
+    );
   const c = readConfig();
   const d = deployment(c);
   const cs = clients(c);
@@ -237,6 +242,8 @@ export async function startDaemon(o: { refreshMs?: number; reconcileMs?: number;
     const extraHosts = new Set((process.env.TYRELL_API_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
     http = createHttpServer((req, res) => {
       const host = (req.headers.host ?? "").toLowerCase();
+      // liveness for a host's health check: no data, so no Host or token check
+      if (req.method === "GET" && req.url === "/healthz") return void res.writeHead(control.projection ? 200 : 503, { "content-type": "text/plain" }).end(control.projection ? "ok" : "starting");
       if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host) && !extraHosts.has(host.replace(/:\d+$/, ""))) return void res.writeHead(421).end();
       const got = Buffer.from(String(req.headers.authorization ?? ""));
       if (got.length !== want.length || !timingSafeEqual(got, want)) return void res.writeHead(401, { "www-authenticate": "Bearer" }).end();
@@ -245,8 +252,11 @@ export async function startDaemon(o: { refreshMs?: number; reconcileMs?: number;
       if (!p) return void res.writeHead(503).end();
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(view(p)));
     });
-    await new Promise<void>((r) => http!.listen(apiPort, "127.0.0.1", () => r()));
-    log(`control: read-only web API on http://127.0.0.1:${apiPort}/api/view (Authorization: Bearer <${paths().apiToken}>)`);
+    // 127.0.0.1 by default. TYRELL_API_LISTEN=0.0.0.0 serves it on every interface, for a server whose
+    // platform routes a public domain to it (the token and the Host allowlist still apply).
+    const listen = process.env.TYRELL_API_LISTEN ?? "127.0.0.1";
+    await new Promise<void>((r) => http!.listen(apiPort, listen, () => r()));
+    log(`control: read-only web API on http://${listen}:${apiPort}/api/view (Authorization: Bearer <${paths().apiToken}>)`);
   }
   const timer = setInterval(() => void control.refresh().catch((e: Error) => log(`refresh failed: ${e.message}`)), o.refreshMs ?? 15_000);
   // H1: payments whose outcome is unknown are settled from the chain and the signer's journal.

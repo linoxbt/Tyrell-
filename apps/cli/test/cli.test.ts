@@ -351,6 +351,9 @@ describe("tyrell CLI on anvil", () => {
   it("the web view's read-only API serves the projection, only with its token, and nothing else", async () => {
     const auth = { authorization: `Bearer ${readFileSync(join(homeDir, "api-token"), "utf8").trim()}` };
     expect((await fetch(`http://127.0.0.1:${apiPort}/api/view`)).status).toBe(401);
+    // the health check says only whether control is up: no token, no data
+    const health = await fetch(`http://127.0.0.1:${apiPort}/healthz`);
+    expect([health.status, await health.text()]).toEqual([200, "ok"]);
     expect((await fetch(`http://127.0.0.1:${apiPort}/api/view`, { headers: { authorization: "Bearer wrong" } })).status).toBe(401);
     // a DNS-rebinding page reaches 127.0.0.1 under its own host name: refused
     const rebound = await new Promise<number>((resolve, reject) => {
