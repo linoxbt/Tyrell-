@@ -144,6 +144,31 @@ export class TyrellService {
     return { deleted: id };
   }
 
+  /**
+   * Archives an active account: its processes stop and the console stops showing it (it shows only active
+   * accounts), but nothing is deleted. Its contracts, memories and keys stay as they are; unarchive undoes it.
+   */
+  async archive(owner: Address, id: string) {
+    const a = this.mine(owner, id);
+    if (a.status !== "active") throw new ServiceError(409, "only an active account can be archived");
+    const p = this.running.get(id);
+    this.running.delete(id);
+    await p?.stop();
+    this.store.put({ ...a, status: "archived" });
+    this.log(`archived ${id} for ${owner}`);
+    return { archived: id };
+  }
+
+  async unarchive(owner: Address, id: string) {
+    const a = this.mine(owner, id);
+    if (a.status !== "archived") throw new ServiceError(409, "this account is not archived");
+    const next = { ...a, status: "active" as const };
+    this.store.put(next);
+    if (next.mode === "hosted") this.run(next);
+    this.log(`unarchived ${id} for ${owner}`);
+    return { active: id };
+  }
+
   /** Checks the owner's deployment on-chain, then writes it and starts the account's processes. */
   async activate(owner: Address, id: string, d: DeploymentInput) {
     const a = this.mine(owner, id);

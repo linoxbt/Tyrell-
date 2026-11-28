@@ -23,7 +23,7 @@ export interface AccountRecord {
   owner: Address;
   mode: "hosted" | "linked";
   chainId: number;
-  status: "draft" | "active" | "error";
+  status: "draft" | "active" | "error" | "archived";
   createdAt: string;
   activatedAt?: string;
   error?: string;

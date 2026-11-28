@@ -137,6 +137,14 @@ export function gateway(o: GatewayOptions): Server {
 
     // DELETE, or POST .../delete for callers whose lint forbids `method: "DELETE"` (NFR-07 rule)
     if ((req.method === "DELETE" && !sub) || (req.method === "POST" && sub === "delete" && !arg)) return send(res, 200, await s.deleteDraft(owner, id));
+    if (req.method === "POST" && sub === "archive" && !arg) {
+      write();
+      return send(res, 200, await s.archive(owner, id));
+    }
+    if (req.method === "POST" && sub === "unarchive" && !arg) {
+      write();
+      return send(res, 200, await s.unarchive(owner, id));
+    }
     if (req.method === "POST" && sub === "activate" && !arg) {
       const b = await body(schemas.activate);
       write();

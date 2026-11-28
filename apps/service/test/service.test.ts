@@ -213,6 +213,22 @@ describe("hosted service", () => {
     expect((await api("POST", `/v1/accounts/${a.id}/payees`, { body: { label: "x", address: "0x12", capPerTx: "5", capPerDay: "5" } })).status).toBe(400);
   }, 300_000);
 
+  it("archives an account (its processes stop, nothing is deleted) and brings it back", async () => {
+    expect((await api("POST", `/v1/accounts/${a.id}/archive`, { as: owner2, body: {} })).status).toBe(404);
+    const ar = await api("POST", `/v1/accounts/${a.id}/archive`, { body: {} });
+    expect(ar.status, JSON.stringify(ar.body)).toBe(200);
+    const me = (await api("GET", "/v1/me")).body as { accounts: Array<{ id: string; status: string }> };
+    expect(me.accounts.find((x) => x.id === a.id)?.status).toBe("archived");
+    expect((await api("POST", `/v1/accounts/${a.id}/archive`, { body: {} })).status).toBe(409);
+    const un = await api("POST", `/v1/accounts/${a.id}/unarchive`, { body: {} });
+    expect(un.status, JSON.stringify(un.body)).toBe(200);
+    const view = await until(async () => {
+      const v = await api("GET", `/v1/accounts/${a.id}/view`);
+      return v.status === 200 ? v.body : undefined;
+    }, 90_000);
+    expect(view).toMatchObject({ v: 1, chainId: 31337 });
+  }, 150_000);
+
   it("never shows or operates one owner's account for another", async () => {
     expect((await api("GET", "/v1/me", { as: owner2 })).body).toEqual({ accounts: [] });
     for (const [m, p, body] of [
