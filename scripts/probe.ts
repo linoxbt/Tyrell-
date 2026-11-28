@@ -7,7 +7,7 @@
  *
  * Optional env: PINATA_JWT, PINATA_GATEWAY (P-10), PROBE_QIE_ID (P-6), QIE_MCP_URL.
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { decodeFunctionResult, encodeFunctionData, erc20Abi, hexToBigInt, type Hex } from "viem";
@@ -245,6 +245,47 @@ async function p5(net: NetworkName, eps: Endpoint[]) {
     details,
   });
   decisions.push(`${net}: R5 simulates with plain eth_call from the signer address${ovWorks ? " (state overrides also available for tests)" : ""}.`);
+}
+
+// ---------- P-12: eth_fillTransaction gas ----------
+
+/**
+ * viem (2.58+) prepares a transaction with eth_fillTransaction when the node offers it. QIE's nodes fill
+ * a contract call with the intrinsic gas only (21,000 plus calldata), however much the call needs, so a
+ * transaction sent that way runs out of gas (seen on testnet and mainnet on 2026-11-28, docs/TESTNET.md).
+ * The probe compares it with eth_estimateGas for a call that succeeds and does real work: a zero-amount
+ * ERC-20 transfer (mainnet QUSDC; on testnet the Tyrell deployment's token, if one is recorded).
+ */
+async function p12(net: NetworkName, eps: Endpoint[]) {
+  const details: string[] = [];
+  let token: string | undefined = net === "mainnet" ? QUSDC_MAINNET : undefined;
+  if (!token) {
+    try {
+      token = (JSON.parse(readFileSync(new URL("../contracts/deployments/1983.json", import.meta.url), "utf8")) as { token?: string }).token;
+    } catch {
+      /* no testnet deployment recorded */
+    }
+  }
+  if (!token) {
+    record({ id: "P-12", name: "eth_fillTransaction gas vs eth_estimateGas", network: net, status: "SKIP", summary: "no known token to call", details });
+    return;
+  }
+  const tx = { from: "0x0000000000000000000000000000000000000001", to: token, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: ["0x000000000000000000000000000000000000dEaD", 0n] }) };
+  const est = await rpcAny<string>(net, eps, "eth_estimateGas", [tx]);
+  const fill = await rpcAny<{ tx?: { gas?: string } }>(net, eps, "eth_fillTransaction", [tx]);
+  const need = est.ok ? hexNum(est.result!) : undefined;
+  const filled = fill.ok && fill.result?.tx?.gas ? hexNum(fill.result.tx.gas) : undefined;
+  details.push(`call: transfer(0x…dEaD, 0) on ${token}`);
+  details.push(`eth_estimateGas: ${need !== undefined ? `${need} gas` : short(est.error ?? "")}`);
+  details.push(`eth_fillTransaction: ${fill.ok ? `${filled ?? "?"} gas` : `not offered (${short(fill.error ?? "")})`}`);
+  const under = need !== undefined && filled !== undefined && filled < need;
+  record({
+    id: "P-12", name: "eth_fillTransaction gas vs eth_estimateGas", network: net,
+    status: need === undefined ? "FAIL" : under ? "PARTIAL" : "PASS",
+    summary: under ? `fills ${filled} gas, the call needs ${need}: senders must not use it` : fill.ok ? "fill matches the estimate" : "not offered: viem estimates gas",
+    details,
+  });
+  if (under) decisions.push(`${net}: eth_fillTransaction fills intrinsic gas only; every sending client uses sendHttp (packages/chain), which refuses it so viem estimates gas.`);
 }
 
 // ---------- P-6: QIE MCP server ----------
@@ -559,6 +600,7 @@ async function main() {
     await p3(net, eps);
     evm[net] = await p4(net, eps);
     await p5(net, eps);
+    await p12(net, eps);
     await p11(net, eps);
     await p8(net);
   }
