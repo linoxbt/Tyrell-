@@ -9,6 +9,7 @@ import { REPO } from "./ui";
 const LINKS: Array<[string, string]> = [
   ["Platform", "/#platform"],
   ["Playground", "/playground"],
+  ["Demo", "/demo"],
   ["Docs", "/docs"],
   ["Get started", "/start"],
 ];

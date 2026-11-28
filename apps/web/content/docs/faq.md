@@ -93,7 +93,7 @@ No. It sees only incoming on-chain text: token names and symbols, and NFT metada
 
 ### Does the hosted console connect to my agent?
 
-Only if its operator points it at one. The console shows a deployment live to that deployment's owner, after Sign-In with Ethereum; anyone else sees a sign-in page. To see your own agent, run the web app next to control with `TYRELL_API_URL=http://127.0.0.1:7878`, `TYRELL_API_TOKEN` and a `SESSION_SECRET`, and sign in with your owner wallet. The recorded run is on the [playground](/playground/recorded).
+Only if its operator points it at one. The console shows a deployment live to that deployment's owner, after Sign-In with Ethereum; anyone else sees a sign-in page. To see your own agent, run the web app next to control with `TYRELL_API_URL=http://127.0.0.1:7878`, `TYRELL_API_TOKEN` and a `SESSION_SECRET`, and sign in with your owner wallet. The recorded run is on the [playground](/demo).
 
 ### Why connect a wallet to the console?
 

@@ -12,7 +12,7 @@ import { siweSignIn } from "./siwe";
 
 /*
  * T-19 and the console's access rules.
- *  - The recorded run (public/snapshot.json, from QIE mainnet) is on the playground (/playground/recorded): its
+ *  - The recorded run (public/snapshot.json, from QIE mainnet) is on the playground (/demo): its
  *    blast radius matches `tyrell blast`, and every item opens its own page.
  *  - The console (/console) is behind Sign-In with Ethereum and serves control's live view only to the
  *    deployment's owner. Server A has no live deployment; server B points at a stand-in control (serving the
@@ -208,7 +208,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
     const expected = JSON.parse(readFileSync(EXPECTED, "utf8")) as { seedId: number; memories: string[]; decisions: string[]; memoryEdges: number };
     await browse(async (b) => {
       const page = await b.newPage({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 1 });
-      await page.goto(`${url}/playground/recorded`);
+      await page.goto(`${url}/demo`);
       await page.getByText("Recorded run on QIE mainnet").waitFor();
       await page.getByRole("button", { name: "Blast radius", exact: true }).click();
       await page.locator("select").selectOption(String(expected.seedId));
@@ -236,7 +236,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
     const expected = JSON.parse(readFileSync(EXPECTED, "utf8")) as { seedId: number; memories: string[] };
     await browse(async (b) => {
       const page = await b.newPage({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 1 });
-      await page.goto(`${url}/playground/recorded?tab=blast&seed=${expected.seedId}`);
+      await page.goto(`${url}/demo?tab=blast&seed=${expected.seedId}`);
       const g = page.getByTestId("lineage-graph");
       await g.waitFor();
       await page.waitForTimeout(500);
@@ -252,18 +252,18 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
       const phone = await b.newPage({ viewport: { width: 390, height: 844 } });
       await phone.goto(`${url}/`);
       await phone.locator("a:visible", { hasText: "Open details →" }).first().click();
-      await phone.waitForURL(/\/playground\/recorded\?decision=0x[0-9a-f]{32}$/);
+      await phone.waitForURL(/\/demo\?decision=0x[0-9a-f]{32}$/);
       await phone.getByText("What the model had read", { exact: false }).first().waitFor();
       // desktop: a stat card, an incident from the problem section, and a memory from the blast radius
       const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
       await page.goto(`${url}/`);
       await page.locator("a:visible", { hasText: /^Payments blocked/ }).first().click();
-      await page.waitForURL(/\/playground\/recorded\?tab=decisions&filter=blocked$/);
+      await page.waitForURL(/\/demo\?tab=decisions&filter=blocked$/);
       await page.goto(`${url}/`);
-      await page.locator('a[href^="/playground/recorded?incident=0x"]:visible').first().click();
+      await page.locator('a[href^="/demo?incident=0x"]:visible').first().click();
       await page.getByText("Why the alarm went off").waitFor();
       await page.goto(`${url}/`);
-      await page.locator('a[href^="/playground/recorded?memory=0x"]:visible').first().click();
+      await page.locator('a[href^="/demo?memory=0x"]:visible').first().click();
       await page.waitForURL(/\?memory=0x[0-9a-f]{32}$/);
     });
   });
@@ -271,7 +271,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
   it("an incident opens its own page, and the back button returns to the list", async () => {
     await browse(async (b) => {
       const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
-      await page.goto(`${url}/playground/recorded`);
+      await page.goto(`${url}/demo`);
       await page.getByRole("button", { name: /^Incidents/ }).click();
       await page.getByText("See details →").first().click();
       await page.getByText("Why the alarm went off").waitFor();
@@ -287,11 +287,11 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
     const view = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as { incidents: Array<{ memoryId: string }> };
     await browse(async (b) => {
       const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
-      await page.goto(`${url}/playground/recorded?incident=${view.incidents[0]!.memoryId}`);
+      await page.goto(`${url}/demo?incident=${view.incidents[0]!.memoryId}`);
       await page.getByText("Why the alarm went off").waitFor();
       await page.getByRole("button", { name: "← All incidents" }).click();
       await page.getByText("See details →").first().waitFor();
-      expect(new URL(page.url()).pathname).toBe("/playground/recorded");
+      expect(new URL(page.url()).pathname).toBe("/demo");
       expect(new URL(page.url()).searchParams.get("incident")).toBeNull();
 
       await page.getByRole("button", { name: /^Open incident/ }).first().focus();
@@ -324,7 +324,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
           // a rail button's name can carry a count ("Incidents 12")
           await page.getByRole("button", { name: new RegExp(`^${name}( \\d+)?$`) }).locator("visible=true").first().click();
         };
-        await page.goto(`${url}/playground/recorded`);
+        await page.goto(`${url}/demo`);
         await page.getByText("Verified memories").waitFor();
         await shot("recorded-overview");
 
@@ -423,7 +423,7 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
         const reply = (m: { id: number; method: string }) => (asked.push(m.method), { jsonrpc: "2.0", id: m.id, result: answer(m as never) });
         await route.fulfill({ contentType: "application/json", body: JSON.stringify(Array.isArray(body) ? body.map(reply) : reply(body)) });
       });
-      await page.goto(`${url}/playground/recorded`);
+      await page.goto(`${url}/demo`);
       await page.getByRole("button", { name: "Account", exact: true }).click();
       for (const k of Object.values(keys)) await page.getByText(`${k.slice(0, 6)}…${k.slice(-4)}`).first().waitFor({ timeout: 20_000 });
       expect(asked).toContain("eth_call");

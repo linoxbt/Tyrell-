@@ -14,7 +14,7 @@ import { short } from "@/lib/view";
  * The console: your own Tyrell account, live, after you sign in with the owner wallet (Sign-In with Ethereum,
  * checked by the server, which serves the view only to LaneRegistry.owner()). With the hosted service, a
  * wallet with no account yet gets "Create your Tyrell account" (in the app, or self-hosted with the CLI).
- * The recorded demo run is on the playground (/playground/recorded), never here.
+ * The recorded demo run is on the playground (/demo), never here.
  */
 export default function Console() {
   const auth = useConsoleAuth();
@@ -107,7 +107,7 @@ function SignInGate() {
       {err && <p className="mt-3 rounded-lg bg-[#ffe9ed] px-3 py-2 text-[13px] text-rose">{err}</p>}
       <p className="mt-6 border-t border-line pt-4 text-[13px] text-body">
         Just looking?{" "}
-        <Link href="/playground/recorded" className="text-brand hover:underline">
+        <Link href="/demo" className="text-brand hover:underline">
           Explore a recorded run in the playground →
         </Link>
       </p>
@@ -124,7 +124,7 @@ function Notice({ title, children, signOut }: { title: string; children: React.R
         <Link href="/start" className="text-brand hover:underline">
           Get started →
         </Link>
-        <Link href="/playground/recorded" className="text-brand hover:underline">
+        <Link href="/demo" className="text-brand hover:underline">
           Explore a recorded run →
         </Link>
         {signOut && (

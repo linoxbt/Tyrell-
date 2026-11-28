@@ -101,7 +101,7 @@ export function Platform({ view }: { view?: ViewDocument }) {
               </div>
               <div className="mt-3 flex justify-between text-[11px]">
                 {seed ? (
-                  <Link href={`/playground/recorded?seed=${seed.seedId}`} className="text-muted hover:text-brand hover:underline">{`Seed #${seed.seedId} · ${radius.length} memories`}</Link>
+                  <Link href={`/demo?seed=${seed.seedId}`} className="text-muted hover:text-brand hover:underline">{`Seed #${seed.seedId} · ${radius.length} memories`}</Link>
                 ) : (
                   <span className="text-muted">Seed · memories</span>
                 )}
@@ -112,7 +112,7 @@ export function Platform({ view }: { view?: ViewDocument }) {
           <Card tint="bg-tint-pink" title="AI sentinel" body="Every transfer, token name, NFT description and MCP read is scored by rules and an AI judge. The AI can raise an alarm, never clear one.">
             <div className="mt-8 rotate-[2deg] rounded-xl bg-white p-4 shadow-[0_12px_36px_rgba(15,18,32,0.08)]">
               {(incidents.length ? incidents : [{ memoryId: "x", score: 85, rules: ["imperative", "embedded", "payeeWords"] }]).map((i) => (
-                <Link key={i.memoryId} href={incidents.length ? `/playground/recorded?incident=${i.memoryId}` : "/playground/recorded?tab=incidents"} className="flex items-center gap-3 rounded py-1 text-[12px] hover:bg-paper">
+                <Link key={i.memoryId} href={incidents.length ? `/demo?incident=${i.memoryId}` : "/demo?tab=incidents"} className="flex items-center gap-3 rounded py-1 text-[12px] hover:bg-paper">
                   <span className="mono w-8 font-medium text-ink">{i.score}</span>
                   <span className="h-1.5 flex-1 rounded-full bg-paper">
                     <span className="block h-full rounded-full bg-[#e879f9]" style={{ width: `${i.score}%` }} />
@@ -164,7 +164,7 @@ function Tree({ rows, dim = false, link = false }: { rows: ViewDocument["memorie
         );
         // a memory from the recorded run opens its page in the playground
         return link && rows.length ? (
-          <Link key={m.id} href={`/playground/recorded?memory=${m.id}`} className="flex items-center rounded hover:bg-paper" style={{ paddingLeft: Math.min(i, 3) * 14 }}>
+          <Link key={m.id} href={`/demo?memory=${m.id}`} className="flex items-center rounded hover:bg-paper" style={{ paddingLeft: Math.min(i, 3) * 14 }}>
             {row}
           </Link>
         ) : (

@@ -77,7 +77,7 @@ export function CreateAccount({ owner, accounts, onDone, signOut }: { owner: Add
           </div>
           <p className="mt-6 border-t border-line pt-4 text-[13px] text-body">
             You pay your own gas in QIE, a few cents in all.{" "}
-            <Link href="/playground/recorded" className="text-brand hover:underline">
+            <Link href="/demo" className="text-brand hover:underline">
               See a recorded run first →
             </Link>{" "}
             <button onClick={signOut} className="ml-2 text-muted hover:text-ink">

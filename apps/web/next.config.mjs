@@ -4,6 +4,10 @@ const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
+  // the demo moved from /playground/recorded to /demo; old links keep working
+  async redirects() {
+    return [{ source: "/playground/recorded", destination: "/demo", permanent: true }];
+  },
   async headers() {
     return [
       {

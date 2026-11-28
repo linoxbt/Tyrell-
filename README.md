@@ -188,7 +188,7 @@ monitoring), rebuilt in Next.js with Tyrell's own content and data:
   seeds), lineage graph, blast radius per seed, decisions with what the model had read, timeline,
   incidents and keys; every item opens its own page. It shows data only to the deployment's on-chain
   owner (`LaneRegistry.owner()`).
-- `/playground/recorded`: the same console on a recorded run, for anyone, read-only.
+- `/demo`: the same console on a recorded run, for anyone, read-only.
 
 Control serves a read-only view document on `127.0.0.1:7878` (bearer token in `TYRELL_HOME/api-token`).
 `TYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=… SESSION_SECRET=… pnpm web:dev` shows it live in the
@@ -202,7 +202,7 @@ web app falls back to browser wallets only. Either way, signing in is an EIP-436
 and the console's Account tab lets the owner wallet revoke a lane key.
 
 The hosted demo is the Vercel project `tyrell`, deployed from `apps/web` with `vercel deploy --prod`. Its
-recording, on the playground at `/playground/recorded`, is the QIE mainnet run in
+recording, on the playground at `/demo`, is the QIE mainnet run in
 [docs/MAINNET-RUN.md](docs/MAINNET-RUN.md), so its Account tab reads that deployment's lane keys from QIE's
 public RPC. To refresh it, write a new snapshot from a real run
 (`tyrell snapshot --include-bodies`, demo data only) and deploy again. Control and the signer hold lane

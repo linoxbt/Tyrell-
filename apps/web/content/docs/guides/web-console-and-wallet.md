@@ -13,7 +13,7 @@ The web app in `apps/web` is the human's window into Tyrell. It shows what the a
 | [`/console`](/console) | The operator console: your own deployment, after you sign in with its owner wallet |
 | [`/start`](/start) | Get started: connect your owner wallet, then the setup commands |
 | [`/playground`](/playground) | Live, in-browser demonstrations of the guarantees |
-| [`/playground/recorded`](/playground/recorded) | The same console with a recorded run on QIE mainnet, read-only, no sign-in |
+| [`/demo`](/demo) | The same console with a recorded run on QIE mainnet, read-only, no sign-in |
 | `/docs` | This documentation |
 
 ## Signing in and data
@@ -65,7 +65,7 @@ Every action shows its progress and the service's answer: nothing is shown as do
 
 ### The recorded run
 
-[`/playground/recorded`](/playground/recorded) is the same console, read-only and without sign-in, fed from the static file `apps/web/public/snapshot.json`: a run of every process on QIE mainnet (see `docs/MAINNET-RUN.md`). It says **Recorded run on QIE mainnet · read-only** above the tabs. To record a new one from a running control process:
+[`/demo`](/demo) is the same console, read-only and without sign-in, fed from the static file `apps/web/public/snapshot.json`: a run of every process on QIE mainnet (see `docs/MAINNET-RUN.md`). It says **Recorded run on QIE mainnet · read-only** above the tabs. To record a new one from a running control process:
 
 ```sh
 pnpm tyrell snapshot --out apps/web/public/snapshot.json                    # memory contents left out
@@ -109,7 +109,7 @@ Everything can be reached from the keyboard too (Tab, then Enter or Space).
 | `/console?tab=blast&seed=<seedId>` | The blast radius of that seed, as printed by `tyrell blast <seedId>` |
 | `/console?tab=<tab>` | A tab: `overview`, `graph`, `blast`, `decisions`, `timeline`, `incidents` or `account` (`&filter=blocked` on `decisions`) |
 
-The same links work on `/playground/recorded`.
+The same links work on `/demo`.
 
 ### Incident pages
 

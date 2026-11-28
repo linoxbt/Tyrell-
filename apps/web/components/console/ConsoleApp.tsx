@@ -46,7 +46,7 @@ export interface ConsoleAppProps {
 
 /**
  * The console: a slim labelled rail (always on desktop, behind the menu button on phones), the tabs, and a
- * page for every item. Used by /console (live, signed-in owner only) and /playground/recorded (the recording).
+ * page for every item. Used by /console (live, signed-in owner only) and /demo (the recording).
  */
 export function ConsoleApp({ view, error, notice, gate, headerExtra }: ConsoleAppProps) {
   const [tab, setTab] = useState<Tab>("overview");

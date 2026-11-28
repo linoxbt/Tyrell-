@@ -56,7 +56,7 @@ export function Hero({ view }: { view?: ViewDocument }) {
 }
 
 /** The dashboard previews the recorded run; every example opens its own page in the playground. */
-const REC = "/playground/recorded";
+const REC = "/demo";
 const KPI_LINK: Record<string, string> = {
   "Verified memories": "?tab=timeline",
   Decisions: "?tab=decisions",

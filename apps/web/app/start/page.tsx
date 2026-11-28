@@ -217,7 +217,7 @@ export default function Start() {
                   The playground has a recorded run on QIE mainnet{view ? ` (${view.memories.length} memories, ${view.decisions.length} decisions)` : ""}: a poisoned token, a quarantine and the blast radius, in the same console.
                 </p>
               </div>
-              <Link href="/playground/recorded" className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-5 py-3 text-center text-[15px] transition-colors hover:bg-brand-deep sm:ml-auto">
+              <Link href="/demo" className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-5 py-3 text-center text-[15px] transition-colors hover:bg-brand-deep sm:ml-auto">
                 Explore the recorded run
               </Link>
             </div>

@@ -24,6 +24,6 @@ export function GET() {
       }
     lines.push("");
   }
-  lines.push("## Try it", "", `- [Playground](${origin}/playground): Tyrell's contracts running live in the browser, no login.`, `- [Recorded run](${origin}/playground/recorded): the console with a real end-to-end run on QIE mainnet, every item on its own page.`, `- [Console](${origin}/console): your own deployment, after you sign in with its owner wallet.`, "");
+  lines.push("## Try it", "", `- [Playground](${origin}/playground): Tyrell's contracts running live in the browser, no login.`, `- [Recorded run](${origin}/demo): the console with a real end-to-end run on QIE mainnet, every item on its own page.`, `- [Console](${origin}/console): your own deployment, after you sign in with its owner wallet.`, "");
   return new Response(lines.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8" } });
 }

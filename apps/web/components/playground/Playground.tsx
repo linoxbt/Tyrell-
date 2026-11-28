@@ -27,7 +27,7 @@ export function Playground() {
             <a href="#demo" className="inline-flex rounded-xl bg-brand px-6 py-3 text-[16px] font-medium text-white transition-colors hover:bg-brand-deep">
               Start the demo ↓
             </a>
-            <Link href="/playground/recorded" className="inline-flex rounded-xl border border-line bg-white px-6 py-3 text-[16px] font-medium text-ink transition-colors hover:bg-paper">
+            <Link href="/demo" className="inline-flex rounded-xl border border-line bg-white px-6 py-3 text-[16px] font-medium text-ink transition-colors hover:bg-paper">
               Explore a recorded run →
             </Link>
           </div>
@@ -56,7 +56,7 @@ export function Playground() {
               playground docs
             </Link>{" "}
             and the{" "}
-            <Link href="/playground/recorded" className="text-brand hover:underline">
+            <Link href="/demo" className="text-brand hover:underline">
               recorded run
             </Link>
             .

@@ -3,7 +3,7 @@ title: View Document
 description: The JSON document control serves to the web console and writes as a snapshot, field by field.
 ---
 
-The view document is everything the web console needs, in one JSON document. Control builds it from the current projection and serves it read-only at `GET http://127.0.0.1:7878/api/view` (`TYRELL_API_PORT` changes the port), to requests carrying its bearer token. `tyrell snapshot --out <file>` writes the same document to a file, which is how the hosted demo runs; by default the snapshot leaves memory contents out (see [Snapshots](#snapshots)). The web app serves it at `/api/view`, from control (`TYRELL_API_URL`), and only to the signed-in owner of the deployment; the recorded run is the static file `public/snapshot.json`, shown at `/playground/recorded`.
+The view document is everything the web console needs, in one JSON document. Control builds it from the current projection and serves it read-only at `GET http://127.0.0.1:7878/api/view` (`TYRELL_API_PORT` changes the port), to requests carrying its bearer token. `tyrell snapshot --out <file>` writes the same document to a file, which is how the hosted demo runs; by default the snapshot leaves memory contents out (see [Snapshots](#snapshots)). The web app serves it at `/api/view`, from control (`TYRELL_API_URL`), and only to the signed-in owner of the deployment; the recorded run is the static file `public/snapshot.json`, shown at `/demo`.
 
 The source of truth is `ViewDocument` in `apps/control/src/view.ts`.
 

@@ -52,7 +52,7 @@ The TypeScript suite starts its own anvil chains, deploys the contracts from the
 pnpm web:dev
 ```
 
-Open `http://localhost:3000/playground/recorded` for a recorded run on QIE mainnet (`apps/web/public/snapshot.json`): a poisoned token, the AI judge, a quarantine and its blast radius, in the same console, with every item on its own page.
+Open `http://localhost:3000/demo` for a recorded run on QIE mainnet (`apps/web/public/snapshot.json`): a poisoned token, the AI judge, a quarantine and its blast radius, in the same console, with every item on its own page.
 
 > [!NOTE]
 > The [console](/console) itself shows your own deployment, live, after you sign in with its owner wallet. On the hosted site, a wallet without an account can create one there. Locally, run the web app next to control with `TYRELL_API_URL`, `TYRELL_API_TOKEN` and a `SESSION_SECRET` (see [Web console and wallet](/docs/guides/web-console-and-wallet#signing-in-and-data)), or link your control from the hosted console.

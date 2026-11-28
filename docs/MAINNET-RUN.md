@@ -3,7 +3,7 @@
 A real Tyrell deployment on **QIE Mainnet (chain 1990)**, driven through [MAINNET.md](MAINNET.md) with
 0.05 QIE of gas from the owner. Every transaction below is on-chain; explorer links go to
 <https://mainnet.qie.digital>. The playground's recorded run (`apps/web/public/snapshot.json`, shown at
-`/playground/recorded`) is this run.
+`/demo`) is this run.
 
 **No payment was executed on mainnet.** The vault holds no QUSDC (none was sent to it), so every rent
 proposal Steward made was decided and recorded, and then blocked by R5: the vault simulation reverts for
@@ -201,7 +201,7 @@ Every memory, decision and incident in this account came from the acceptance run
 instruction and landlord, the poisoned token, the attack set, the quarantine drill), so it is the demo, not
 the owner's working account. On the hosted service it is **archived**: its processes are stopped and the
 console does not show it, while its contracts, memories and keys stay as they are (memories are never
-deleted; `unarchive` brings it back). Its recording is the playground's [recorded run](https://tyrell-mu.vercel.app/playground/recorded).
+deleted; `unarchive` brings it back). Its recording is the playground's [recorded run](https://tyrell-mu.vercel.app/demo).
 The owner creates a fresh account from the console for real use, so the console shows only their own activity.
 
 ## What is pending

@@ -34,7 +34,7 @@ function sources(view?: ViewDocument): Source[] {
         tag: attackText(i),
         hot: i.score >= 80,
         // a real incident from the recorded run opens its page in the playground
-        href: `/playground/recorded?incident=${i.memoryId}`,
+        href: `/demo?incident=${i.memoryId}`,
       };
     })
     .filter((x) => (seen.has(x.who) ? false : (seen.add(x.who), true)));
