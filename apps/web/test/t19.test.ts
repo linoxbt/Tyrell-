@@ -246,6 +246,28 @@ describe.skipIf(!ready)("T-19: the recorded run on the playground; its blast rad
     });
   });
 
+  it("the landing page's examples are the recorded run, and each opens its page in the playground", async () => {
+    await browse(async (b) => {
+      // phone: the compact dashboard's decision card and stat cards
+      const phone = await b.newPage({ viewport: { width: 390, height: 844 } });
+      await phone.goto(`${url}/`);
+      await phone.locator("a:visible", { hasText: "Open details →" }).first().click();
+      await phone.waitForURL(/\/playground\/recorded\?decision=0x[0-9a-f]{32}$/);
+      await phone.getByText("What the model had read", { exact: false }).first().waitFor();
+      // desktop: a stat card, an incident from the problem section, and a memory from the blast radius
+      const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
+      await page.goto(`${url}/`);
+      await page.locator("a:visible", { hasText: /^Payments blocked/ }).first().click();
+      await page.waitForURL(/\/playground\/recorded\?tab=decisions&filter=blocked$/);
+      await page.goto(`${url}/`);
+      await page.locator('a[href^="/playground/recorded?incident=0x"]:visible').first().click();
+      await page.getByText("Why the alarm went off").waitFor();
+      await page.goto(`${url}/`);
+      await page.locator('a[href^="/playground/recorded?memory=0x"]:visible').first().click();
+      await page.waitForURL(/\?memory=0x[0-9a-f]{32}$/);
+    });
+  });
+
   it("an incident opens its own page, and the back button returns to the list", async () => {
     await browse(async (b) => {
       const page = await b.newPage({ viewport: { width: 1280, height: 900 } });

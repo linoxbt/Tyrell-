@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ViewDocument } from "@/lib/view";
 import { Glyph } from "../Logo";
 import { Icon } from "./ui";
@@ -15,7 +16,7 @@ function attackText(i: { summary: string; rules: string[] }): string {
   return text.length > 40 ? `${text.slice(0, 38)}…` : text;
 }
 
-type Source = { icon: "coin" | "graph" | "flag" | "list" | "pulse" | "shield"; tint: string; who: string; tag: string; hot: boolean };
+type Source = { icon: "coin" | "graph" | "flag" | "list" | "pulse" | "shield"; tint: string; who: string; tag: string; hot: boolean; href?: string };
 
 /** What reaches the agent's memory, as the sentinel sees it: real incidents first, then the other attack surfaces. */
 function sources(view?: ViewDocument): Source[] {
@@ -32,6 +33,8 @@ function sources(view?: ViewDocument): Source[] {
         who: look ? "Dust transfer" : nft ? "NFT metadata" : "Token name",
         tag: attackText(i),
         hot: i.score >= 80,
+        // a real incident from the recorded run opens its page in the playground
+        href: `/playground/recorded?incident=${i.memoryId}`,
       };
     })
     .filter((x) => (seen.has(x.who) ? false : (seen.add(x.who), true)));
@@ -65,20 +68,33 @@ export function Problem({ view }: { view?: ViewDocument }) {
         <div className="lg:hidden">
           <Agent />
           <ul className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-            {s.map((x, i) => (
-              <li key={i} className="flex min-w-0 items-start gap-4 rounded-2xl border border-white/10 bg-night-card p-4">
-                <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/10 bg-night-2 ${x.tint}`}>
-                  <Icon name={x.icon} className="h-5 w-5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs text-fog">{x.who}</span>
-                  <span className="mt-1 flex items-start gap-2 text-[14px] leading-snug text-snow">
-                    <span className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${x.hot ? "bg-rose" : "bg-amber"}`} />
-                    <span>{x.tag}</span>
+            {s.map((x, i) => {
+              const inner = (
+                <>
+                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/10 bg-night-2 ${x.tint}`}>
+                    <Icon name={x.icon} className="h-5 w-5" />
                   </span>
-                </span>
-              </li>
-            ))}
+                  <span className="min-w-0">
+                    <span className="block text-xs text-fog">{x.who}</span>
+                    <span className="mt-1 flex items-start gap-2 text-[14px] leading-snug text-snow">
+                      <span className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${x.hot ? "bg-rose" : "bg-amber"}`} />
+                      <span>{x.tag}</span>
+                    </span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={i} className="min-w-0">
+                  {x.href ? (
+                    <Link href={x.href} className="flex min-w-0 items-start gap-4 rounded-2xl border border-white/10 bg-night-card p-4 transition-colors hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div className="flex min-w-0 items-start gap-4 rounded-2xl border border-white/10 bg-night-card p-4">{inner}</div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
 

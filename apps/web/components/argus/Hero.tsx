@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { kpis, ruleTrace } from "@/lib/kpis";
 import { amount, short, type ViewDocument } from "@/lib/view";
@@ -53,6 +54,16 @@ export function Hero({ view }: { view?: ViewDocument }) {
     </section>
   );
 }
+
+/** The dashboard previews the recorded run; every example opens its own page in the playground. */
+const REC = "/playground/recorded";
+const KPI_LINK: Record<string, string> = {
+  "Verified memories": "?tab=timeline",
+  Decisions: "?tab=decisions",
+  "Untrusted reads": "?tab=incidents",
+  "Payments blocked": "?tab=decisions&filter=blocked",
+};
+const kpiHref = (label: string) => `${REC}${KPI_LINK[label] ?? ""}`;
 
 function Dashboard({ view }: { view?: ViewDocument }) {
   const decisions = [...(view?.decisions ?? [])].reverse();
@@ -123,7 +134,9 @@ function Dashboard({ view }: { view?: ViewDocument }) {
                 <span className="h-1.5 w-1.5 rounded-full bg-band-green" /> {view?.network ?? "mainnet"}
               </span>
               <span className="rounded-full border border-line bg-white px-3 py-1 text-[13px] text-body">block {view?.head ?? "—"}</span>
-              <span className="rounded-full border border-line bg-white px-3 py-1 text-[13px] text-body">Filter</span>
+              <Link href={REC} className="rounded-full border border-line bg-white px-3 py-1 text-[13px] text-brand hover:border-brand/40">
+                Recorded run →
+              </Link>
             </div>
             <div className="mt-5 flex gap-7 border-b border-line text-[15px]">
               {["Decisions", "Memories", "Quarantine", "Rebuild"].map((t, i) => (
@@ -132,7 +145,7 @@ function Dashboard({ view }: { view?: ViewDocument }) {
             </div>
             <div className="mt-6 grid grid-cols-4 gap-3.5">
               {cards.map((c) => (
-                <div key={c.label} className="rounded-xl border border-line bg-white px-4 py-4">
+                <Link key={c.label} href={kpiHref(c.label)} className="block rounded-xl border border-line bg-white px-4 py-4 transition-colors hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
                   <div className="flex items-center justify-between text-[13px] text-body">
                     {c.label}
                     <span className={`mono text-[11px] ${c.noteColor}`}>{c.note}</span>
@@ -141,7 +154,7 @@ function Dashboard({ view }: { view?: ViewDocument }) {
                   <div className="mt-2">
                     <Bars values={c.bars} color={c.color} />
                   </div>
-                </div>
+                </Link>
               ))}
               {!view && <div className="col-span-4 py-8 text-sm text-muted">Loading the projection…</div>}
             </div>
@@ -192,6 +205,9 @@ function Dashboard({ view }: { view?: ViewDocument }) {
                         </div>
                       ))}
                     </div>
+                    <Link href={`${REC}?decision=${d.id}`} className="mt-4 inline-block text-[13px] text-brand hover:underline">
+                      Open details →
+                    </Link>
                   </>
                 ) : (
                   <p className="py-6 text-sm text-muted">No payment proposals yet.</p>
@@ -234,18 +250,18 @@ function MobileDashboard({ view }: { view?: ViewDocument }) {
         </div>
         <div className="grid grid-cols-2 gap-2 p-3">
           {cards.map((c) => (
-            <div key={c.label} className="min-w-0 rounded-xl border border-line bg-white px-3 py-2.5">
+            <Link key={c.label} href={kpiHref(c.label)} className="block min-w-0 rounded-xl border border-line bg-white px-3 py-2.5">
               <div className="truncate text-[11px] text-body">{c.label}</div>
               <div className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-ink">{c.value}</div>
               <div className="mt-1">
                 <Bars values={c.bars} color={c.color} count={12} />
               </div>
-            </div>
+            </Link>
           ))}
           {!view && <div className="col-span-2 py-6 text-center text-sm text-muted">Loading…</div>}
         </div>
         {d && (
-          <div className="mx-3 mb-3 rounded-xl border border-line bg-white px-3.5 py-3">
+          <Link href={`${REC}?decision=${d.id}`} className="mx-3 mb-3 block rounded-xl border border-line bg-white px-3.5 py-3">
             <div className="flex items-center gap-2">
               <span className="mono text-[12px] text-ink">{short(d.id, 4)}</span>
               <span className={`mono rounded-full px-2 py-0.5 text-[10px] ${d.verdict?.decision === "ALLOW" ? "bg-[#e6f7f0] text-band-green" : "bg-[#ffe9ed] text-rose"}`}>
@@ -263,7 +279,8 @@ function MobileDashboard({ view }: { view?: ViewDocument }) {
                 </div>
               ))}
             </div>
-          </div>
+            <span className="mt-2.5 block text-[12px] text-brand">Open details →</span>
+          </Link>
         )}
       </div>
     </div>

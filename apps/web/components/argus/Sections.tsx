@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ATTACKS } from "@/lib/attacks";
 import { short, type ViewDocument } from "@/lib/view";
@@ -87,7 +88,7 @@ export function Platform({ view }: { view?: ViewDocument }) {
                 <Tree rows={radius.slice(0, 5)} dim />
               </div>
               <div className="relative rounded-xl bg-white p-4 shadow-[0_14px_40px_rgba(15,18,32,0.12)] sm:absolute sm:right-[6%] sm:top-0 sm:w-[50%] sm:rotate-[3deg]">
-                <Tree rows={radius.slice(0, 6)} />
+                <Tree rows={radius.slice(0, 6)} link />
               </div>
             </div>
           </Card>
@@ -99,7 +100,11 @@ export function Platform({ view }: { view?: ViewDocument }) {
                 <span className="h-1.5 flex-1 rounded-full bg-line" />
               </div>
               <div className="mt-3 flex justify-between text-[11px]">
-                <span className="text-muted">{seed ? `Seed #${seed.seedId} · ${radius.length} memories` : "Seed · memories"}</span>
+                {seed ? (
+                  <Link href={`/playground/recorded?seed=${seed.seedId}`} className="text-muted hover:text-brand hover:underline">{`Seed #${seed.seedId} · ${radius.length} memories`}</Link>
+                ) : (
+                  <span className="text-muted">Seed · memories</span>
+                )}
                 <span className="mono rounded border border-line px-1.5 text-[10px] text-muted">RELEASE: USER KEY</span>
               </div>
             </div>
@@ -107,13 +112,13 @@ export function Platform({ view }: { view?: ViewDocument }) {
           <Card tint="bg-tint-pink" title="AI sentinel" body="Every transfer, token name, NFT description and MCP read is scored by rules and an AI judge. The AI can raise an alarm, never clear one.">
             <div className="mt-8 rotate-[2deg] rounded-xl bg-white p-4 shadow-[0_12px_36px_rgba(15,18,32,0.08)]">
               {(incidents.length ? incidents : [{ memoryId: "x", score: 85, rules: ["imperative", "embedded", "payeeWords"] }]).map((i) => (
-                <div key={i.memoryId} className="flex items-center gap-3 py-1 text-[12px]">
+                <Link key={i.memoryId} href={incidents.length ? `/playground/recorded?incident=${i.memoryId}` : "/playground/recorded?tab=incidents"} className="flex items-center gap-3 rounded py-1 text-[12px] hover:bg-paper">
                   <span className="mono w-8 font-medium text-ink">{i.score}</span>
                   <span className="h-1.5 flex-1 rounded-full bg-paper">
                     <span className="block h-full rounded-full bg-[#e879f9]" style={{ width: `${i.score}%` }} />
                   </span>
                   <span className="mono shrink-0 text-[10px] text-muted">{i.rules[0]}</span>
-                </div>
+                </Link>
               ))}
             </div>
           </Card>
@@ -144,18 +149,30 @@ export function Platform({ view }: { view?: ViewDocument }) {
   );
 }
 
-function Tree({ rows, dim = false }: { rows: ViewDocument["memories"]; dim?: boolean }) {
+function Tree({ rows, dim = false, link = false }: { rows: ViewDocument["memories"]; dim?: boolean; link?: boolean }) {
   const fallback = ["wallet", "agent", "agent", "control", "control"].map((l, i) => ({ id: `f${i}`, laneName: l, kind: 0, cls: "untrusted" }));
   const list = (rows.length ? rows : fallback) as Array<{ id: string; laneName: string; cls: string }>;
   const color: Record<string, string> = { wallet: "text-[#ea580c]", agent: "text-brand", control: "text-band-green", user: "text-[#2563eb]" };
   return (
     <div className={`mono space-y-1.5 text-[12.5px] ${dim ? "opacity-60" : ""}`}>
-      {list.map((m, i) => (
-        <div key={m.id} className="flex items-center" style={{ paddingLeft: Math.min(i, 3) * 14 }}>
-          <span className={color[m.laneName] ?? "text-ink"}>{m.laneName}.memory</span>
-          <span className="ml-auto text-muted">{m.id.startsWith("f") ? "" : short(m.id, 3)}</span>
-        </div>
-      ))}
+      {list.map((m, i) => {
+        const row = (
+          <>
+            <span className={color[m.laneName] ?? "text-ink"}>{m.laneName}.memory</span>
+            <span className="ml-auto text-muted">{m.id.startsWith("f") ? "" : short(m.id, 3)}</span>
+          </>
+        );
+        // a memory from the recorded run opens its page in the playground
+        return link && rows.length ? (
+          <Link key={m.id} href={`/playground/recorded?memory=${m.id}`} className="flex items-center rounded hover:bg-paper" style={{ paddingLeft: Math.min(i, 3) * 14 }}>
+            {row}
+          </Link>
+        ) : (
+          <div key={m.id} className="flex items-center" style={{ paddingLeft: Math.min(i, 3) * 14 }}>
+            {row}
+          </div>
+        );
+      })}
     </div>
   );
 }
