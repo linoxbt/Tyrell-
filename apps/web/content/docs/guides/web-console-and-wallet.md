@@ -26,10 +26,11 @@ The console is behind **Sign-In with Ethereum**, checked by the server:
 
 | `/api/view` answers | When | The console shows |
 | --- | --- | --- |
-| 200 | Signed in as the owner, and `TYRELL_API_URL` is set and control answers | Your deployment, live |
+| 200 | Signed in as the owner, and the account is active on the hosted service (or `TYRELL_API_URL` is set and control answers) | Your deployment, live |
 | 401 | Not signed in | **Sign in to open your console** |
 | 403 `not-owner` | Signed in, but another wallet owns the deployment | **This wallet does not own the deployment** |
-| 404 `no-deployment` | No `TYRELL_API_URL` on the server | **No deployment is connected to this console** |
+| 404 `no-account` | With the hosted service: this wallet has no active account | **Create your Tyrell account** |
+| 404 `no-deployment` | Without the hosted service: no `TYRELL_API_URL` on the server | **No deployment is connected to this console** |
 | 503 | No `SESSION_SECRET` on the server | **Sign-in is not set up on this server** |
 
 The data is control's read-only API (`GET /api/view` on `127.0.0.1:7878`), proxied server-side with `TYRELL_API_TOKEN` as the bearer token. There is no demo fallback: the recorded run is on the playground. The console refreshes every 15 seconds while the tab is visible, pauses when you switch away, and refreshes again when you come back. The header shows the signed-in address and **Sign out**; disconnecting the wallet signs out too.
@@ -42,6 +43,25 @@ TYRELL_API_URL=http://127.0.0.1:7878 TYRELL_API_TOKEN=$(cat ~/.tyrell/api-token)
 
 > [!IMPORTANT]
 > The browser never talks to control directly; the Next.js server proxies it, and only for the owner's session. Control's view API answers only with its bearer token and only to a loopback `Host` (`127.0.0.1`, `localhost` or `[::1]`), so a hosted console reaches it through a tunnel: either list the tunnel's host name in `TYRELL_API_HOSTS`, or have the tunnel rewrite `Host` to `127.0.0.1`. The view contains decrypted memory bodies.
+
+### Your account on the hosted service
+
+With `TYRELL_SERVICE_URL` set (the hosted site), every wallet can have its own Tyrell account. A signed-in wallet with none sees **Create your Tyrell account** and picks one of two ways:
+
+- **Use Tyrell in the app.** Six steps, each confirmed in your wallet, and resumable after a refresh: the service creates the account's working keys (you see their addresses); your wallet deploys the four contracts, exactly as `contracts/script/Deploy.s.sol` does (LaneRegistry, MemoryAnchor, TyrellLedger and GuardedVault, all owned by your wallet, on QUSDC on mainnet); registers the four lane keys; sets the vault's daily cap; sends QIE to the account's two gas addresses (about 0.02 each); and the service checks it all on-chain and starts the account. **Discard this setup** throws away an unfinished one.
+- **Use the CLI on my computer.** Install and run Tyrell yourself (your keys stay on your machine), then link control's view API (a public `https://` URL through a tunnel, and its token) so this console shows it. The console still serves it only to the deployment's on-chain owner.
+
+On a hosted account the console also acts, through this site's server (never from the browser to the service directly):
+
+| Where | Action |
+| --- | --- |
+| Decisions tab | **Ask your agent**: one agent turn; the reply and the decisions it made, each opening its page. **Tell Tyrell**: record an instruction as your own (user-lane) statement |
+| Overview, Payees | **Add a payee** (label, address, caps per payment and per day); a payee's page has **Remove this payee** |
+| An incident's page | **Preview the quarantine** (what it would exclude), then **Quarantine** with a reason |
+| A seed's page | **Release this quarantine** with a reason |
+| Account tab | **Gas for your account**: both gas addresses' balances and **Top up from my wallet**; the Overview warns when they run low |
+
+Every action shows its progress and the service's answer: nothing is shown as done until the service says so, and errors (including each reason an activation was refused) are shown as they come. A linked, self-hosted account is read-only here: you act on it with the CLI.
 
 ### The recorded run
 
@@ -204,6 +224,7 @@ Steps 4 to 9 show the exact commands with copy buttons, and the deploy command i
 | `NEXT_PUBLIC_WALLET_MODE` | Build | `reown` or `injected` to force a wallet stack |
 | `TYRELL_API_URL` | Server | Control's read-only API for live mode |
 | `TYRELL_API_TOKEN` | Server | Control's view API token, sent as `Authorization: Bearer` |
+| `TYRELL_SERVICE_URL`, `TYRELL_SERVICE_TOKEN` | Server | The hosted Tyrell service: accounts for every wallet, and the console's actions |
 | `FORTYTWO_API_KEY` | Server | The playground's live AI demo |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Server | Optional shared rate limit for the AI demo |
 | `TYRELL_SITE_URL` | Build | Absolute URL for social cards; defaults to the Vercel production domain, then `https://tyrell-mu.vercel.app` |

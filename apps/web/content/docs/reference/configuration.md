@@ -137,6 +137,8 @@ Each scan reads at most 200 transfer events (the rest are summarised in one obse
 | `SESSION_SECRET` | unset | Signs the console's sign-in cookies (HMAC-SHA256); at least 32 characters, e.g. `openssl rand -hex 32`. Without it nobody can sign in (the API answers 503). Server-side only; changing it signs everyone out |
 | `TYRELL_API_URL` | unset | Control's read-only view API, for example `http://127.0.0.1:7878`. The console serves it only to the signed-in owner of that deployment; without it the console says no deployment is connected. Server-side only |
 | `TYRELL_API_TOKEN` | unset | Sent as `Authorization: Bearer <token>` to `TYRELL_API_URL`. Control refuses requests without it |
+| `TYRELL_SERVICE_URL` | unset | The [hosted Tyrell service](/docs/guides/hosted-service). When set, the console serves each signed-in wallet its own accounts from the service, offers **Create your Tyrell account** to a wallet with none, and runs the console's actions (ask the agent, tell Tyrell, payees, quarantine, release, gas). `TYRELL_API_URL` is then not used. Server-side only |
+| `TYRELL_SERVICE_TOKEN` | unset | The service's bearer credential. The web server sends it with `X-Tyrell-Owner` set from the checked sign-in session (never from the browser) and the caller's IP as `X-Tyrell-Client-IP`. Server-side only; never expose it |
 | `TYRELL_OWNER_RPC_URL` | QIE's public RPCs for the deployment's chain | Where the server reads `LaneRegistry.owner()` to decide who may see the console. Set it for a chain without a public RPC (a local chain) or a private node |
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | unset | Reown project id; enables Reown AppKit. Without it the site uses plain browser wallets (EIP-6963). Inlined at build time |
 | `NEXT_PUBLIC_WALLET_MODE` | by project id | `reown` forces AppKit (browser wallets only, no relay, when there is no project id); `injected` forces plain browser wallets |
@@ -161,6 +163,24 @@ Each scan reads at most 200 transfer events (the rest are summarised in one obse
 There is no `CONTROL` variable any more: the vault lets whichever key is the active control-lane key pause it, read live from the `LaneRegistry`, so the control key needs no vault role and rotating it needs no vault change. (`tyrell deploy` still passes it; the script ignores it.)
 
 The agents network has its own script, `contracts/script/DeployNetwork.s.sol` (`tyrell network deploy`): `BOND_TOKEN`, `ARBITER`, `ADMIN`, `ALLOW_EOA_COUNCIL` (mainnet only, a logged deviation), `QIE_ID`, `MIN_BOND`, `REPORT_BOND`, `CONTEST_WINDOW`, `RULE_WINDOW`, `SLASH_BPS`, `BAN_AFTER`. See [Deploy and CLI](/docs/agents/deploy-and-cli#1-deploy-the-network-once-per-chain).
+
+## Hosted service variables
+
+`apps/service` (the image in `deploy/Dockerfile`) runs many accounts on one server. See [Hosted service](/docs/guides/hosted-service).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `TYRELL_SERVICE_TOKEN` | required | The web server's bearer token for `/v1` (at least 32 characters); the web app sends the same value |
+| `TYRELL_SERVICE_SECRET` | required | Master secret that seals every hosted account's passphrases, view tokens and link tokens (at least 32 characters). Losing it loses every hosted account's keys: back it up |
+| `TYRELL_DATA_DIR` | `/data` | The persistent volume: `service.json` (the account index) and `accounts/<id>/` (one TYRELL_HOME per account) |
+| `PORT` | `8080` | The gateway's port |
+| `TYRELL_ACCOUNT_PORT_BASE` | `9100` | First `127.0.0.1` port for accounts' control view APIs |
+| `TYRELL_RUN_DIR` | system temp | Where unsealed passphrase files live while the service runs (keep it off the data volume) |
+| `TYRELL_LEGACY_HOME` | `<data>/tyrell` | A single-account home imported as a hosted account on first start |
+| `TYRELL_SEED_DIR` | none | An encrypted seed copied to the legacy home once, if it was never seeded nor imported |
+| `TYRELL_PASS_<ROLE>` | none | The legacy home's passphrases, read once during the import, then sealed |
+| `FORTYTWO_API_KEY` (or `LLM_*`) | none | The model for hosted agents' turns and the sentinels' AI judge; without it agent turns answer 503 |
+| `TYRELL_LOW_GAS` | `0.05` | Balance (QIE) below which an account's gas address is reported low |
 
 ## Probe variables
 

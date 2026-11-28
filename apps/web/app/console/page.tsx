@@ -2,20 +2,28 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ActionsProvider } from "@/components/console/Actions";
 import { ConsoleApp } from "@/components/console/ConsoleApp";
+import { CreateAccount } from "@/components/console/CreateAccount";
+import { useAccounts } from "@/lib/account";
 import { clearSession, errText, useWallet } from "@/lib/wallet";
 import { useConsoleAuth, useView } from "@/lib/useView";
 import { short } from "@/lib/view";
 
 /**
- * The console: your own deployment, live, after you sign in with the owner wallet (Sign-In with Ethereum,
- * checked by the server, which serves the view only to LaneRegistry.owner()). The recorded demo run is on the
- * playground (/playground/recorded), never here.
+ * The console: your own Tyrell account, live, after you sign in with the owner wallet (Sign-In with Ethereum,
+ * checked by the server, which serves the view only to LaneRegistry.owner()). With the hosted service, a
+ * wallet with no account yet gets "Create your Tyrell account" (in the app, or self-hosted with the CLI).
+ * The recorded demo run is on the playground (/playground/recorded), never here.
  */
 export default function Console() {
   const auth = useConsoleAuth();
   const signedIn = auth.state === "signed-in";
-  const { view, error, status } = useView(15_000, signedIn);
+  const accounts = useAccounts(signedIn);
+  const active = accounts.state === "ready" ? accounts.accounts.find((a) => a.status === "active") : undefined;
+  // with the hosted service, the view waits for an active account; without it, the single deployment
+  const viewEnabled = signedIn && (accounts.state === "no-service" || Boolean(active));
+  const { view, error, status, reload } = useView(15_000, viewEnabled, active?.id);
 
   const signOut = () => clearSession();
   const headerExtra = signedIn ? (
@@ -33,10 +41,21 @@ export default function Console() {
   if (auth.state === "loading") gate = <p className="text-muted">Loading…</p>;
   else if (auth.state === "unconfigured") gate = <Notice title="Sign-in is not set up on this server">The console needs a <span className="mono">SESSION_SECRET</span> on the server before anyone can sign in. Meanwhile, the playground has a recorded run.</Notice>;
   else if (!signedIn) gate = <SignInGate />;
+  else if (accounts.state === "loading") gate = <p className="text-muted">Loading…</p>;
+  else if (accounts.state === "error") gate = <Notice title="The Tyrell service did not answer" signOut={signOut}>{accounts.error} Try again in a moment.</Notice>;
+  else if (accounts.state === "ready" && !active) gate = <CreateAccount owner={auth.address} accounts={accounts.accounts} onDone={accounts.reload} signOut={signOut} />;
   else if (status === 404) gate = <Notice title="No deployment is connected to this console" signOut={signOut}>This console is not pointed at a running Tyrell yet. Set it up on your machine, then point the console at it.</Notice>;
   else if (status === 403) gate = <Notice title="This wallet does not own the deployment" signOut={signOut}>You signed in as <span className="mono">{short(auth.address, 6)}</span>, but the deployment this console serves belongs to another wallet. Sign in with its owner wallet.</Notice>;
 
-  return <ConsoleApp view={view} {...(error && !view && !gate ? { error } : {})} {...(gate ? { gate } : {})} {...(headerExtra ? { headerExtra } : {})} />;
+  const app = <ConsoleApp view={view} {...(error && !view && !gate ? { error } : {})} {...(gate ? { gate } : {})} {...(headerExtra ? { headerExtra } : {})} />;
+  // a hosted account can act from the console (the service holds its working keys); a linked one is read-only
+  return active?.mode === "hosted" ? (
+    <ActionsProvider account={active.id} chainId={active.chainId} reload={reload}>
+      {app}
+    </ActionsProvider>
+  ) : (
+    app
+  );
 }
 
 /** Not signed in: connect a wallet, then one signature (no transaction). */

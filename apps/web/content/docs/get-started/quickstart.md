@@ -3,6 +3,11 @@ title: Quickstart
 description: Install Tyrell, run the test suites, explore the recorded run, and sign in to the web console against your own control process.
 ---
 
+There are two ways to use Tyrell:
+
+- **In the app, nothing to install.** Open the [console](/console), connect your wallet and sign in, and choose **Use Tyrell in the app**. Your wallet deploys your contracts and funds your account's gas; the [hosted service](/docs/guides/hosted-service) runs your sentinel and payments around the clock.
+- **With the CLI, on your own computer.** Everything below. Your keys never leave your machine, and you can link your Tyrell to the console to see it there.
+
 This page gets the repository running on your machine and shows you the system working end to end on a local chain. To deploy to QIE, continue with [Deploy on QIE](/docs/guides/deploy-on-qie) afterwards.
 
 ## Requirements
@@ -50,7 +55,7 @@ pnpm web:dev
 Open `http://localhost:3000/playground/recorded` for a recorded run on QIE mainnet (`apps/web/public/snapshot.json`): a poisoned token, the AI judge, a quarantine and its blast radius, in the same console, with every item on its own page.
 
 > [!NOTE]
-> The [console](/console) itself shows your own deployment, live, after you sign in with its owner wallet. Run the web app next to control with `TYRELL_API_URL`, `TYRELL_API_TOKEN` and a `SESSION_SECRET` (see [Web console and wallet](/docs/guides/web-console-and-wallet#signing-in-and-data)). The processes that hold keys never run on the web host.
+> The [console](/console) itself shows your own deployment, live, after you sign in with its owner wallet. On the hosted site, a wallet without an account can create one there. Locally, run the web app next to control with `TYRELL_API_URL`, `TYRELL_API_TOKEN` and a `SESSION_SECRET` (see [Web console and wallet](/docs/guides/web-console-and-wallet#signing-in-and-data)), or link your control from the hosted console.
 
 ## Try it on QIE Testnet
 

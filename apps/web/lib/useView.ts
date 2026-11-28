@@ -8,10 +8,13 @@ import type { ViewDocument } from "./view";
  * `intervalMs` while `enabled` and the tab is visible, and at once when it becomes visible again. `status`
  * is the last HTTP status (401 not signed in, 403 not the owner, 404 no deployment configured).
  */
-export function useView(intervalMs = 15_000, enabled = true) {
+export function useView(intervalMs = 15_000, enabled = true, account?: string) {
   const [view, setView] = useState<ViewDocument>();
   const [error, setError] = useState("");
   const [status, setStatus] = useState<number>();
+  const [nonce, setNonce] = useState(0);
+  /** Read the view again now (after an action changed it). */
+  const reload = useCallback(() => setNonce((n) => n + 1), []);
   useEffect(() => {
     if (!enabled) {
       setView(undefined);
@@ -23,7 +26,7 @@ export function useView(intervalMs = 15_000, enabled = true) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       try {
-        const r = await fetch("/api/view", { cache: "no-store" });
+        const r = await fetch(account ? `/api/view?account=${encodeURIComponent(account)}` : "/api/view", { cache: "no-store" });
         let doc: unknown;
         try {
           doc = await r.json();
@@ -58,8 +61,8 @@ export function useView(intervalMs = 15_000, enabled = true) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [intervalMs, enabled]);
-  return { view, error, status };
+  }, [intervalMs, enabled, account, nonce]);
+  return { view, error, status, reload };
 }
 
 export type AuthState = { state: "loading" } | { state: "signed-out" } | { state: "unconfigured" } | { state: "signed-in"; address: `0x${string}`; exp: number };

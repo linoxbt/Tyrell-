@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { LineageGraph } from "@/components/LineageGraph";
 import { Bars, Icon } from "@/components/argus/ui";
 import { Mark } from "@/components/Logo";
+import { AddPayee, DecisionActions, GasPanel, LowGasNotice, QuarantineAction, ReleaseAction, RemovePayee } from "@/components/console/Actions";
 import { OwnerPanel } from "@/components/wallet/OwnerPanel";
 import { ConnectButton } from "@/components/wallet/Wallet";
 import { kpis, ruleTrace } from "@/lib/kpis";
@@ -243,6 +244,7 @@ export function ConsoleApp({ view, error, notice, gate, headerExtra }: ConsoleAp
 
                       {tab === "decisions" && (
                         <>
+                          <DecisionActions open={(k, id) => open(k, id)} />
                           {blockedOnly && (
                             <p className="mb-3 text-[13px] text-body">
                               Showing blocked payments.{" "}
@@ -256,7 +258,12 @@ export function ConsoleApp({ view, error, notice, gate, headerExtra }: ConsoleAp
                       )}
                       {tab === "timeline" && <Timeline view={view} onSelect={(id) => open("memory", id)} />}
                       {tab === "incidents" && <Incidents view={view} onOpen={(id) => open("incident", id)} />}
-                      {tab === "account" && <OwnerPanel view={view} />}
+                      {tab === "account" && (
+                        <>
+                          <GasPanel />
+                          <OwnerPanel view={view} />
+                        </>
+                      )}
 
                       {selected && byId.get(selected) && (tab === "graph" || tab === "blast") && <SelectionPanel m={byId.get(selected)!} onClose={() => setSelected(undefined)} onOpen={() => open("memory", selected)} />}
                     </>
@@ -288,6 +295,7 @@ function Overview({ view, open, toList }: { view: ViewDocument; open: Open; toLi
   const last = [...view.decisions].reverse()[0];
   return (
     <div className="space-y-5">
+      <LowGasNotice onOpen={() => toList("account")} />
       <div className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
         {kpis(view).map((c) => (
           <button
@@ -351,6 +359,7 @@ function Overview({ view, open, toList }: { view: ViewDocument; open: Open; toLi
               ))}
               {view.payees.length === 0 && <li className="py-2 text-muted">No payees registered.</li>}
             </ul>
+            <AddPayee view={view} />
           </Panel>
           <Panel title="Quarantine seeds">
             <ul className="divide-y divide-line text-sm">
@@ -676,10 +685,16 @@ function IncidentDetail({ view, id, byId, open, onSeed }: { view: ViewDocument; 
               })}
             </ul>
           ) : (
-            <div className="text-[13px] text-body">
-              Not quarantined. To exclude everything from this source:
-              <pre className="mono mt-2 overflow-x-auto rounded-lg bg-paper px-3 py-2 text-[12px] text-ink">pnpm tyrell quarantine --source {i.source}</pre>
-            </div>
+            <QuarantineAction
+              type="source"
+              value={i.source}
+              fallback={
+                <div className="text-[13px] text-body">
+                  Not quarantined. To exclude everything from this source:
+                  <pre className="mono mt-2 overflow-x-auto rounded-lg bg-paper px-3 py-2 text-[12px] text-ink">pnpm tyrell quarantine --source {i.source}</pre>
+                </div>
+              }
+            />
           )}
         </Panel>
 
@@ -1117,6 +1132,7 @@ function PayeeDetail({ view, id, open }: { view: ViewDocument; id: string; open:
         <div className="mt-2 text-[13px] text-body">
           <ExtLink href={addrUrl(view, p.addr)}>{p.addr}</ExtLink>
         </div>
+        <RemovePayee label={p.label} active={p.active && !p.suspended} />
       </DetailHead>
 
       <Panel title="The payee record">
@@ -1185,6 +1201,7 @@ function SeedDetail({ view, id, byId, open, onBlast }: { view: ViewDocument; id:
         <button onClick={() => onBlast(s.seedId)} className={`mt-2 rounded text-[13px] text-brand hover:underline ${FOCUS}`}>
           See blast radius →
         </button>
+        <ReleaseAction seedId={s.seedId} released={s.released} />
       </DetailHead>
 
       <Panel title="The seed">
