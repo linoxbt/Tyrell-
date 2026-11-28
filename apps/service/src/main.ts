@@ -11,6 +11,7 @@
 import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { gateway } from "./gateway.js";
+import { restoreIncidents } from "./restore.js";
 import { Sealer } from "./crypto.js";
 import { TyrellService } from "./service.js";
 
@@ -29,6 +30,7 @@ if (seed && existsSync(join(seed, "config.json")) && !existsSync(legacy) && !ser
   cpSync(seed, legacy, { recursive: true });
   console.log(`[service] seeded ${legacy} from ${seed}`);
 }
+restoreIncidents(seed, service.store.list().map((a) => a.id), (id) => service.store.home(id));
 const server = gateway({ service, token });
 await service.start();
 const port = Number(process.env.PORT ?? 8080);
